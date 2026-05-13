@@ -1,0 +1,30 @@
+# deps
+node_modules/
+
+# build outputs
+.next/
+dist/
+build/
+
+# env
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# prisma
+prisma/migrations/dev.db
+
+# misc
+.turbo/
