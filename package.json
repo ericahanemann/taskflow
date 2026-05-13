@@ -1,8 +1,11 @@
 {
   "name": "taskflow",
   "version": "1.0.0",
+  "private": true,
   "description": "Aplicação fullstack de gerenciamento de tarefas no estilo Kanban. Permite criar, organizar e acompanhar tarefas em um quadro com colunas de status, com histórico de movimentações, dashboard de métricas e notificações por email via fila assíncrona.",
-  "main": "index.js",
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "lint:prettier:check": "prettier --check .",
     "lint:prettier:fix": "prettier --write .",
@@ -11,7 +14,6 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
   "devDependencies": {
     "prettier": "^3.8.3"
   }
