@@ -7,6 +7,12 @@
     "apps/*"
   ],
   "scripts": {
+    "dev": "npm run services:up && npm run wait-for-postgres && npm run migrate && concurrently -n frontend,backend --kill-others-on-fail \"npm run dev --workspace=apps/frontend\" \"npm run start:dev --workspace=apps/backend\"",
+    "services:up": "docker compose up -d",
+    "services:stop": "docker compose stop",
+    "services:down": "docker compose down",
+    "wait-for-postgres": "node scripts/wait-for-postgres.js",
+    "migrate": "npm exec --workspace=apps/backend -- prisma migrate deploy",
     "lint:prettier:check": "prettier --check .",
     "lint:prettier:fix": "prettier --write .",
     "lint:eslint:check": "npm run lint --workspaces --if-present"
@@ -15,6 +21,7 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "concurrently": "^9.2.1",
     "prettier": "^3.8.3"
   }
 }
