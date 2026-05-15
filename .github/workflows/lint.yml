@@ -1,0 +1,38 @@
+name: Lint
+
+on:
+  pull_request:
+
+jobs:
+  prettier:
+    name: Prettier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/krypton
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run lint:prettier:check
+
+  eslint:
+    name: ESLint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/krypton
+          cache: npm
+
+      - run: npm ci
+
+      - name: Generate Prisma Client
+        run: npm exec --workspace=apps/backend -- prisma generate
+
+      - run: npm run lint:eslint:check
