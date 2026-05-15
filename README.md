@@ -107,10 +107,43 @@ lib/
 prisma/
 ├── prisma.service.ts   # wrapper NestJS do PrismaClient
 └── prisma.module.ts    # módulo global — PrismaService injetável em qualquer lugar
+common/
+└── decorators/
+    └── current-user.decorator.ts  # extrai req.user em rotas protegidas
+modules/
+├── auth/
+│   ├── auth.controller.ts         # POST /register, /login, GET /me, POST /logout
+│   ├── auth.module.ts
+│   ├── auth.service.ts            # validateUser, login, register
+│   ├── auth.service.spec.ts
+│   ├── dto/
+│   │   ├── register.dto.ts
+│   │   └── login.dto.ts
+│   ├── guards/
+│   │   ├── local-auth.guard.ts
+│   │   └── jwt-auth.guard.ts
+│   └── strategies/
+│       ├── local.strategy.ts      # passport-local — email/password
+│       └── jwt.strategy.ts        # passport-jwt — httpOnly cookie
+└── users/
+    ├── users.module.ts
+    ├── users.service.ts
+    ├── users.service.spec.ts
+    └── dto/
+        └── create-user.dto.ts
 app.module.ts           # módulo raiz
 app.controller.ts       # GET /api/health
 main.ts                 # bootstrap, CORS, ValidationPipe, cookie-parser
 ```
+
+### Auth endpoints
+
+| Method | Path               | Guard          | Description                                    |
+| ------ | ------------------ | -------------- | ---------------------------------------------- |
+| POST   | /api/auth/register | —              | Create account. Returns user (no password).    |
+| POST   | /api/auth/login    | LocalAuthGuard | Validate credentials, set httpOnly JWT cookie. |
+| GET    | /api/auth/me       | JwtAuthGuard   | Return current authenticated user.             |
+| POST   | /api/auth/logout   | —              | Clear the token cookie.                        |
 
 ---
 
