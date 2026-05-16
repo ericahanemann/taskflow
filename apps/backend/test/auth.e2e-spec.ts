@@ -1,6 +1,14 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 /* eslint-disable @typescript-eslint/no-unsafe-argument */
+
+// Set env vars BEFORE importing AppModule
+process.env.DATABASE_URL ??=
+  'postgresql://taskflow:taskflow@localhost:5432/taskflow';
+process.env.JWT_SECRET ??= 'test-secret-at-least-16-chars';
+process.env.JWT_EXPIRES_IN ??= '7d';
+process.env.FRONTEND_ORIGIN ??= 'http://localhost:3000';
+
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
@@ -36,6 +44,7 @@ describe('Auth (e2e)', () => {
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
+        forbidNonWhitelisted: true,
         transform: true,
         transformOptions: { enableImplicitConversion: true },
       }),

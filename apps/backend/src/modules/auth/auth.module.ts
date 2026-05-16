@@ -16,9 +16,9 @@ import { UsersModule } from '../users/users.module';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService): JwtModuleOptions => {
-        const expiresIn = configService.get<string>('JWT_EXPIRES_IN') || '7d';
+        const expiresIn = configService.getOrThrow<string>('JWT_EXPIRES_IN');
         return {
-          secret: configService.get<string>('JWT_SECRET') || 'fallback-secret',
+          secret: configService.getOrThrow<string>('JWT_SECRET'),
           signOptions: {
             // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
             expiresIn: expiresIn as any,

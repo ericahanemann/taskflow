@@ -1,0 +1,9 @@
+import { Status } from '@prisma/client';
+import { ApiProperty } from '@nestjs/swagger';
+import { IsEnum } from 'class-validator';
+
+export class UpdateTaskStatusDto {
+  @ApiProperty({ enum: Status, example: Status.IN_PROGRESS })
+  @IsEnum(Status)
+  status!: Status;
+}
