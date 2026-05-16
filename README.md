@@ -31,6 +31,15 @@ Crie o arquivo `.env` na raiz do projeto copiando o `.env.example`:
 cp .env.example .env
 ```
 
+Variáveis obrigatórias do backend:
+
+```env
+DATABASE_URL="postgresql://your_user:your_password@localhost:5432/taskflow"
+JWT_SECRET="your-secret-here"
+JWT_EXPIRES_IN="7d"
+FRONTEND_ORIGIN="http://localhost:3000"
+```
+
 ---
 
 ## Como rodar
@@ -52,6 +61,7 @@ O que ele faz, em ordem:
 | -------- | -------------------------------- |
 | Frontend | http://localhost:3000            |
 | Backend  | http://localhost:3001/api        |
+| Swagger  | http://localhost:3001/api/docs   |
 | Health   | http://localhost:3001/api/health |
 
 ---
@@ -59,7 +69,7 @@ O que ele faz, em ordem:
 ## Gerenciamento do Docker
 
 ```bash
-npm run services:up     # sobe os containers em background
+npm run services:up     # sobe Postgres em background
 npm run services:stop   # pausa os containers (dados preservados)
 npm run services:down   # remove os containers (dados preservados nos volumes)
 ```
@@ -143,6 +153,17 @@ modules/
 │   └── strategies/
 │       ├── local.strategy.ts      # passport-local — email/password
 │       └── jwt.strategy.ts        # passport-jwt — httpOnly cookie
+├── notifications/
+│   ├── notification-queue.service.ts  # producer BullMQ (task events)
+│   └── notifications.module.ts
+├── tasks/
+│   ├── tasks.controller.ts         # CRUD + status/history de tasks
+│   ├── tasks.service.ts
+│   └── dto/
+└── dashboard/
+    ├── dashboard.controller.ts     # GET /dashboard/metrics
+    ├── dashboard.service.ts
+    └── dto/
 └── users/
     ├── users.module.ts
     ├── users.service.ts
@@ -161,7 +182,24 @@ main.ts                 # bootstrap, CORS, ValidationPipe, cookie-parser
 | POST   | /api/auth/register | —              | Create account + auto login (set httpOnly JWT cookie). |
 | POST   | /api/auth/login    | LocalAuthGuard | Validate credentials, set httpOnly JWT cookie.         |
 | GET    | /api/auth/me       | JwtAuthGuard   | Return current authenticated user.                     |
-| POST   | /api/auth/logout   | —              | Clear the token cookie.                                |
+| POST   | /api/auth/logout   | JwtAuthGuard   | Clear the token cookie.                                |
+
+### Tasks endpoints (JwtAuthGuard)
+
+| Method | Path                   |
+| ------ | ---------------------- |
+| GET    | /api/tasks             |
+| POST   | /api/tasks             |
+| PATCH  | /api/tasks/:id         |
+| PATCH  | /api/tasks/:id/status  |
+| DELETE | /api/tasks/:id         |
+| GET    | /api/tasks/:id/history |
+
+### Dashboard endpoint (JwtAuthGuard)
+
+| Method | Path                             |
+| ------ | -------------------------------- |
+| GET    | /api/dashboard/metrics?from=&to= |
 
 ### Autenticação no frontend
 

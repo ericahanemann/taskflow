@@ -16,7 +16,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         (req: Request) => (req?.cookies?.token as string | null) ?? null,
       ]),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('JWT_SECRET') || 'fallback-secret',
+      secretOrKey: configService.getOrThrow<string>('JWT_SECRET'),
       passReqToCallback: false,
     });
   }
