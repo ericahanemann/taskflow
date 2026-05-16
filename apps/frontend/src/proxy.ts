@@ -8,11 +8,6 @@ export function proxy(request: NextRequest) {
 
   const isPublicPath = PUBLIC_PATHS.includes(pathname);
 
-  // authenticated user visiting login/register - send to the app.
-  if (hasToken && isPublicPath) {
-    return NextResponse.redirect(new URL("/board", request.url));
-  }
-
   // unauthenticated user visiting a protected route - send to login.
   if (!hasToken && !isPublicPath) {
     return NextResponse.redirect(new URL("/login", request.url));

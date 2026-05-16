@@ -34,7 +34,8 @@ export function useMe() {
         return null;
       }
     },
-    staleTime: 5 * 60 * 1000,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 }
 
@@ -50,7 +51,7 @@ export function useLogin() {
     onSuccess: (user) => {
       queryClient.setQueryData(ME_QUERY_KEY, user);
       toast.success(`Bem-vindo de volta, ${user.name}!`);
-      window.location.href = "/board";
+      window.location.href = "/";
     },
 
     onError: (error) => {
@@ -70,7 +71,7 @@ export function useRegister() {
     onSuccess: (user) => {
       queryClient.setQueryData(ME_QUERY_KEY, user);
       toast.success(`Bem-vindo ao TaskFlow, ${user.name}!`);
-      window.location.href = "/board";
+      window.location.href = "/";
     },
 
     onError: (error) => {

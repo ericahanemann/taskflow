@@ -31,15 +31,6 @@ Crie o arquivo `.env` na raiz do projeto copiando o `.env.example`:
 cp .env.example .env
 ```
 
-Variáveis obrigatórias do backend:
-
-```env
-DATABASE_URL="postgresql://your_user:your_password@localhost:5432/taskflow"
-JWT_SECRET="your-secret-here"
-JWT_EXPIRES_IN="7d"
-FRONTEND_ORIGIN="http://localhost:3000"
-```
-
 ---
 
 ## Como rodar
@@ -103,7 +94,6 @@ taskflow/
 ```
 app/
 ├── layout.tsx                  # layout raiz (server component)
-├── page.tsx                    # redireciona para /board
 ├── globals.css
 ├── (auth)/
 │   ├── layout.tsx              # layout público (login/cadastro)
@@ -111,18 +101,20 @@ app/
 │   └── register/page.tsx
 └── (protected)/
     ├── layout.tsx              # guard client-side com AuthProvider
+    ├── page.tsx                # dashboard inicial
     └── board/page.tsx
 proxy.ts                        # proteção de rota no edge (Next.js 16+)
 components/
-├── providers.tsx               # QueryClientProvider + AuthProvider + Toaster
+├── providers.tsx               # ThemeProvider + QueryClientProvider + AuthProvider + Toaster
+├── theme-toggle.tsx            # toggle dark/light no sidebar
 └── ui/                         # componentes shadcn/ui
 hooks/
 └── use-auth.ts                 # hooks de query/mutation da autenticação
 modules/
-└── auth/
-    ├── auth-provider.tsx
-    ├── auth.schemas.ts
-    └── auth.service.ts
+├── auth/
+├── dashboard/
+├── kanban/
+└── tasks/
 lib/
 ├── api.ts
 ├── query-client.ts
@@ -153,9 +145,6 @@ modules/
 │   └── strategies/
 │       ├── local.strategy.ts      # passport-local — email/password
 │       └── jwt.strategy.ts        # passport-jwt — httpOnly cookie
-├── notifications/
-│   ├── notification-queue.service.ts  # producer BullMQ (task events)
-│   └── notifications.module.ts
 ├── tasks/
 │   ├── tasks.controller.ts         # CRUD + status/history de tasks
 │   ├── tasks.service.ts
@@ -204,8 +193,8 @@ main.ts                 # bootstrap, CORS, ValidationPipe, cookie-parser
 ### Autenticação no frontend
 
 - O app usa `proxy.ts` (convenção nova do Next.js 16) para redirecionar:
-  - sem cookie `token` para `/login`
-  - com cookie `token` em `/login` e `/register` para `/board`
+  - sem cookie `token` em rota protegida para `/login`
+- Rotas públicas (`/login` e `/register`) continuam acessíveis para evitar loop com cookie expirado/inválido.
 - A validação final da sessão é sempre no backend (`GET /api/auth/me`).
 - O estado do usuário fica no cache do TanStack Query (`ME_QUERY_KEY = ['me']`).
 
@@ -234,7 +223,9 @@ Cada app gerencia seu próprio ESLint adequado ao framework.
 
 ### Dark mode default
 
-Dark mode ativo via classe `dark` no `<html>`.
+Dark mode ativo por padrão via `ThemeProvider` (`defaultTheme="dark"`).
+
+O usuário pode alternar entre dark/light pelo toggle no sidebar.
 
 ### ESLint por app
 
