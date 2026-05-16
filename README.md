@@ -92,12 +92,30 @@ taskflow/
 
 ```
 app/
-├── layout.tsx      # dark class no html, suppressHydrationWarning no body
-├── page.tsx        # página inicial
-└── globals.css
+├── layout.tsx                  # layout raiz (server component)
+├── page.tsx                    # redireciona para /board
+├── globals.css
+├── (auth)/
+│   ├── layout.tsx              # layout público (login/cadastro)
+│   ├── login/page.tsx
+│   └── register/page.tsx
+└── (protected)/
+    ├── layout.tsx              # guard client-side com AuthProvider
+    └── board/page.tsx
+proxy.ts                        # proteção de rota no edge (Next.js 16+)
 components/
-└── ui/             # componentes shadcn/ui
+├── providers.tsx               # QueryClientProvider + AuthProvider + Toaster
+└── ui/                         # componentes shadcn/ui
+hooks/
+└── use-auth.ts                 # hooks de query/mutation da autenticação
+modules/
+└── auth/
+    ├── auth-provider.tsx
+    ├── auth.schemas.ts
+    └── auth.service.ts
 lib/
+├── api.ts
+├── query-client.ts
 └── utils.ts
 ```
 
@@ -138,12 +156,20 @@ main.ts                 # bootstrap, CORS, ValidationPipe, cookie-parser
 
 ### Auth endpoints
 
-| Method | Path               | Guard          | Description                                    |
-| ------ | ------------------ | -------------- | ---------------------------------------------- |
-| POST   | /api/auth/register | —              | Create account. Returns user (no password).    |
-| POST   | /api/auth/login    | LocalAuthGuard | Validate credentials, set httpOnly JWT cookie. |
-| GET    | /api/auth/me       | JwtAuthGuard   | Return current authenticated user.             |
-| POST   | /api/auth/logout   | —              | Clear the token cookie.                        |
+| Method | Path               | Guard          | Description                                            |
+| ------ | ------------------ | -------------- | ------------------------------------------------------ |
+| POST   | /api/auth/register | —              | Create account + auto login (set httpOnly JWT cookie). |
+| POST   | /api/auth/login    | LocalAuthGuard | Validate credentials, set httpOnly JWT cookie.         |
+| GET    | /api/auth/me       | JwtAuthGuard   | Return current authenticated user.                     |
+| POST   | /api/auth/logout   | —              | Clear the token cookie.                                |
+
+### Autenticação no frontend
+
+- O app usa `proxy.ts` (convenção nova do Next.js 16) para redirecionar:
+  - sem cookie `token` para `/login`
+  - com cookie `token` em `/login` e `/register` para `/board`
+- A validação final da sessão é sempre no backend (`GET /api/auth/me`).
+- O estado do usuário fica no cache do TanStack Query (`ME_QUERY_KEY = ['me']`).
 
 ---
 
