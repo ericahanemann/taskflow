@@ -4,13 +4,27 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Priority, Prisma, Status } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import { CreateTaskDto } from './dto/create-task.dto';
-import { UpdateTaskDto } from './dto/update-task.dto';
-import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
-import { ListTasksQueryDto } from './dto/list-tasks-query.dto';
 import { ListTaskHistoryQueryDto } from './dto/list-task-history-query.dto';
+import { ListTasksQueryDto } from './dto/list-tasks-query.dto';
+import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
+import { UpdateTaskDto } from './dto/update-task.dto';
+
+const MAX_TAGS = 20;
+const MAX_TAG_LENGTH = 30;
+const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'text/plain',
+]);
+
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10MB
 
 const TASK_SELECT = {
   id: true,
@@ -30,7 +44,18 @@ const TASK_SELECT = {
       email: true,
     },
   },
+  tags: {
+    select: {
+      tag: {
+        select: {
+          name: true,
+        },
+      },
+    },
+  },
 } satisfies Prisma.TaskSelect;
+
+type TaskPayload = Prisma.TaskGetPayload<{ select: typeof TASK_SELECT }>;
 
 @Injectable()
 export class TasksService {
@@ -67,6 +92,16 @@ export class TasksService {
       ];
     }
 
+    if (query.tag) {
+      where.tags = {
+        some: {
+          tag: {
+            name: query.tag.trim().toLowerCase(),
+          },
+        },
+      };
+    }
+
     if (query.dueFrom || query.dueTo) {
       where.dueDate = {};
 
@@ -101,7 +136,7 @@ export class TasksService {
     ]);
 
     return {
-      data,
+      data: data.map((task) => this.toTaskResponse(task)),
       meta: {
         total,
         page,
@@ -116,20 +151,39 @@ export class TasksService {
       await this.assertAssigneeExists(dto.assigneeId);
     }
 
-    const task = await this.prisma.task.create({
-      data: {
-        title: dto.title,
-        description: dto.description,
-        status: dto.status ?? Status.TODO,
-        priority: dto.priority ?? Priority.MEDIUM,
-        dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
-        assigneeId: dto.assigneeId ?? null,
-        createdById: userId,
-      },
-      select: TASK_SELECT,
+    const tags = this.normalizeTags(dto.tags);
+
+    const task = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.task.create({
+        data: {
+          title: dto.title,
+          description: dto.description,
+          status: dto.status ?? Status.TODO,
+          priority: dto.priority ?? Priority.MEDIUM,
+          dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
+          assigneeId: dto.assigneeId ?? null,
+          createdById: userId,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      await this.syncTaskTags(tx, created.id, userId, tags);
+
+      const result = await tx.task.findFirst({
+        where: { id: created.id, createdById: userId },
+        select: TASK_SELECT,
+      });
+
+      if (!result) {
+        throw new NotFoundException('Task not found');
+      }
+
+      return result;
     });
 
-    return task;
+    return this.toTaskResponse(task);
   }
 
   async updateTask(taskId: string, userId: string, dto: UpdateTaskDto) {
@@ -161,17 +215,40 @@ export class TasksService {
       data.assigneeId = dto.assigneeId;
     }
 
-    if (Object.keys(data).length === 0) {
+    const shouldSyncTags = dto.tags !== undefined;
+
+    if (Object.keys(data).length === 0 && !shouldSyncTags) {
       throw new BadRequestException('No updatable fields provided');
     }
 
-    const updatedTask = await this.prisma.task.update({
-      where: { id: taskId },
-      data,
-      select: TASK_SELECT,
+    const tags = this.normalizeTags(dto.tags);
+
+    const task = await this.prisma.$transaction(async (tx) => {
+      if (Object.keys(data).length > 0) {
+        await tx.task.update({
+          where: { id: taskId },
+          data,
+          select: { id: true },
+        });
+      }
+
+      if (shouldSyncTags) {
+        await this.syncTaskTags(tx, taskId, userId, tags);
+      }
+
+      const result = await tx.task.findFirst({
+        where: { id: taskId, createdById: userId },
+        select: TASK_SELECT,
+      });
+
+      if (!result) {
+        throw new NotFoundException('Task not found');
+      }
+
+      return result;
     });
 
-    return updatedTask;
+    return this.toTaskResponse(task);
   }
 
   async updateTaskStatus(
@@ -182,14 +259,14 @@ export class TasksService {
     const existingTask = await this.getOwnedTaskOrThrow(taskId, userId);
 
     if (existingTask.status === dto.status) {
-      return existingTask;
+      return this.toTaskResponse(existingTask);
     }
 
     const updatedTask = await this.prisma.$transaction(async (tx) => {
-      const task = await tx.task.update({
+      await tx.task.update({
         where: { id: taskId },
         data: { status: dto.status },
-        select: TASK_SELECT,
+        select: { id: true },
       });
 
       await tx.taskHistory.create({
@@ -201,19 +278,41 @@ export class TasksService {
         },
       });
 
-      return task;
+      const result = await tx.task.findFirst({
+        where: { id: taskId, createdById: userId },
+        select: TASK_SELECT,
+      });
+
+      if (!result) {
+        throw new NotFoundException('Task not found');
+      }
+
+      return result;
     });
 
-    return updatedTask;
+    return this.toTaskResponse(updatedTask);
   }
 
   async deleteTask(taskId: string, userId: string) {
     await this.getOwnedTaskOrThrow(taskId, userId);
 
+    const attachments = await this.prisma.taskAttachment.findMany({
+      where: { taskId },
+      select: { storagePath: true },
+    });
+
     await this.prisma.$transaction([
+      this.prisma.taskAttachment.deleteMany({ where: { taskId } }),
+      this.prisma.taskTag.deleteMany({ where: { taskId } }),
       this.prisma.taskHistory.deleteMany({ where: { taskId } }),
       this.prisma.task.delete({ where: { id: taskId } }),
     ]);
+
+    await Promise.allSettled(
+      attachments.map((attachment) =>
+        rm(attachment.storagePath, { force: true }),
+      ),
+    );
 
     return { deleted: true };
   }
@@ -236,11 +335,32 @@ export class TasksService {
         orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
+        select: {
+          id: true,
+          taskId: true,
+          fromStatus: true,
+          toStatus: true,
+          createdAt: true,
+          changedByUser: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+        },
       }),
     ]);
 
     return {
-      data,
+      data: data.map((item) => ({
+        id: item.id,
+        taskId: item.taskId,
+        fromStatus: item.fromStatus,
+        toStatus: item.toStatus,
+        changedAt: item.createdAt,
+        changedBy: item.changedByUser,
+      })),
       meta: {
         total,
         page,
@@ -248,6 +368,151 @@ export class TasksService {
         totalPages: Math.ceil(total / limit),
       },
     };
+  }
+
+  async uploadAttachment(
+    taskId: string,
+    userId: string,
+    file: {
+      originalname: string;
+      mimetype: string;
+      size: number;
+      buffer: Buffer;
+    },
+  ) {
+    await this.getOwnedTaskOrThrow(taskId, userId);
+
+    if (!file) {
+      throw new BadRequestException('Attachment file is required');
+    }
+
+    if (!ALLOWED_ATTACHMENT_MIME_TYPES.has(file.mimetype)) {
+      throw new BadRequestException('Unsupported attachment type');
+    }
+
+    if (file.size <= 0 || file.size > MAX_ATTACHMENT_BYTES) {
+      throw new BadRequestException('Attachment size is invalid');
+    }
+
+    const attachmentsDir = await this.ensureAttachmentsDirectory();
+    const extension = this.resolveExtension(file.originalname, file.mimetype);
+    const fileName = `${randomUUID()}${extension}`;
+    const storagePath = path.join(attachmentsDir, fileName);
+
+    await writeFile(storagePath, file.buffer);
+
+    const attachment = await this.prisma.taskAttachment.create({
+      data: {
+        taskId,
+        uploadedById: userId,
+        originalName: file.originalname,
+        storagePath,
+        mimeType: file.mimetype,
+        sizeBytes: file.size,
+      },
+      select: {
+        id: true,
+        taskId: true,
+        originalName: true,
+        mimeType: true,
+        sizeBytes: true,
+        createdAt: true,
+      },
+    });
+
+    return attachment;
+  }
+
+  async listAttachments(taskId: string, userId: string) {
+    await this.getOwnedTaskOrThrow(taskId, userId);
+
+    return this.prisma.taskAttachment.findMany({
+      where: { taskId },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        taskId: true,
+        originalName: true,
+        mimeType: true,
+        sizeBytes: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  async getAttachmentFile(
+    taskId: string,
+    attachmentId: string,
+    userId: string,
+  ): Promise<{
+    originalName: string;
+    mimeType: string;
+    buffer: Buffer;
+  }> {
+    await this.getOwnedTaskOrThrow(taskId, userId);
+
+    const attachment = await this.prisma.taskAttachment.findFirst({
+      where: {
+        id: attachmentId,
+        taskId,
+      },
+      select: {
+        originalName: true,
+        mimeType: true,
+        storagePath: true,
+      },
+    });
+
+    if (!attachment) {
+      throw new NotFoundException('Attachment not found');
+    }
+
+    let buffer: Buffer;
+
+    try {
+      buffer = await readFile(attachment.storagePath);
+    } catch (error) {
+      const fsError = error as NodeJS.ErrnoException;
+
+      if (fsError.code === 'ENOENT') {
+        throw new NotFoundException('Attachment file not found on disk');
+      }
+
+      throw error;
+    }
+
+    return {
+      originalName: attachment.originalName,
+      mimeType: attachment.mimeType,
+      buffer,
+    };
+  }
+
+  async deleteAttachment(taskId: string, attachmentId: string, userId: string) {
+    await this.getOwnedTaskOrThrow(taskId, userId);
+
+    const attachment = await this.prisma.taskAttachment.findFirst({
+      where: {
+        id: attachmentId,
+        taskId,
+      },
+      select: {
+        id: true,
+        storagePath: true,
+      },
+    });
+
+    if (!attachment) {
+      throw new NotFoundException('Attachment not found');
+    }
+
+    await this.prisma.taskAttachment.delete({
+      where: { id: attachment.id },
+    });
+
+    await rm(attachment.storagePath, { force: true });
+
+    return { deleted: true };
   }
 
   private async assertAssigneeExists(assigneeId: string) {
@@ -272,5 +537,109 @@ export class TasksService {
     }
 
     return task;
+  }
+
+  private toTaskResponse(task: TaskPayload) {
+    return {
+      id: task.id,
+      title: task.title,
+      description: task.description,
+      status: task.status,
+      priority: task.priority,
+      dueDate: task.dueDate,
+      assigneeId: task.assigneeId,
+      createdById: task.createdById,
+      createdAt: task.createdAt,
+      updatedAt: task.updatedAt,
+      assignee: task.assignee,
+      tags: task.tags.map((item) => item.tag.name),
+    };
+  }
+
+  private normalizeTags(input: string[] | undefined) {
+    if (!input) {
+      return [];
+    }
+
+    const normalized = input
+      .map((tag) => tag.trim().toLowerCase())
+      .filter((tag) => tag.length > 0)
+      .slice(0, MAX_TAGS)
+      .map((tag) => tag.slice(0, MAX_TAG_LENGTH));
+
+    return Array.from(new Set(normalized));
+  }
+
+  private async syncTaskTags(
+    tx: Prisma.TransactionClient,
+    taskId: string,
+    userId: string,
+    tags: string[],
+  ) {
+    await tx.taskTag.deleteMany({ where: { taskId } });
+
+    if (!tags.length) {
+      return;
+    }
+
+    await tx.tag.createMany({
+      data: tags.map((name) => ({
+        name,
+        createdById: userId,
+      })),
+      skipDuplicates: true,
+    });
+
+    const existingTags = await tx.tag.findMany({
+      where: {
+        createdById: userId,
+        name: { in: tags },
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!existingTags.length) {
+      return;
+    }
+
+    await tx.taskTag.createMany({
+      data: existingTags.map((tag) => ({
+        taskId,
+        tagId: tag.id,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
+  private resolveExtension(originalName: string, mimeType: string): string {
+    const fromName = path.extname(originalName).trim();
+
+    if (fromName.length > 0 && fromName.length <= 10) {
+      return fromName.toLowerCase();
+    }
+
+    switch (mimeType) {
+      case 'application/pdf':
+        return '.pdf';
+      case 'image/png':
+        return '.png';
+      case 'image/jpeg':
+        return '.jpg';
+      case 'text/plain':
+        return '.txt';
+      default:
+        return '';
+    }
+  }
+
+  private async ensureAttachmentsDirectory() {
+    const uploadsDir = path.resolve(
+      process.cwd(),
+      'apps/backend/uploads/tasks',
+    );
+    await mkdir(uploadsDir, { recursive: true });
+    return uploadsDir;
   }
 }
