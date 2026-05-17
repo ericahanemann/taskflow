@@ -7,18 +7,26 @@ import {
   Patch,
   Post,
   Query,
+  Res,
+  StreamableFile,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
+  ApiBody,
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCookieAuth,
   ApiForbiddenResponse,
+  ApiConsumes,
   ApiNotFoundResponse,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { TasksService } from './tasks.service';
@@ -98,5 +106,90 @@ export class TasksController {
     @Query() query: ListTaskHistoryQueryDto,
   ) {
     return this.tasksService.listTaskHistory(taskId, user.id, query);
+  }
+
+  @Post(':id/attachments')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: {
+        fileSize: 10 * 1024 * 1024,
+      },
+    }),
+  )
+  @ApiOperation({ summary: 'Upload a task attachment (optional feature)' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  })
+  @ApiBadRequestResponse({ description: 'Invalid file payload' })
+  @ApiNotFoundResponse({ description: 'Task not found' })
+  uploadAttachment(
+    @Param('id') taskId: string,
+    @CurrentUser() user: { id: string },
+    @UploadedFile()
+    file: {
+      originalname: string;
+      mimetype: string;
+      size: number;
+      buffer: Buffer;
+    },
+  ) {
+    return this.tasksService.uploadAttachment(taskId, user.id, file);
+  }
+
+  @Get(':id/attachments')
+  @ApiOperation({ summary: 'List task attachments' })
+  @ApiNotFoundResponse({ description: 'Task not found' })
+  listAttachments(
+    @Param('id') taskId: string,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.tasksService.listAttachments(taskId, user.id);
+  }
+
+  @Get(':id/attachments/:attachmentId/download')
+  @ApiOperation({ summary: 'Download a task attachment' })
+  @ApiNotFoundResponse({ description: 'Task or attachment not found' })
+  async downloadAttachment(
+    @Param('id') taskId: string,
+    @Param('attachmentId') attachmentId: string,
+    @CurrentUser() user: { id: string },
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const file = await this.tasksService.getAttachmentFile(
+      taskId,
+      attachmentId,
+      user.id,
+    );
+
+    const safeFileName = file.originalName.replace(/[\r\n"]/g, '_');
+
+    response.setHeader('Content-Type', file.mimeType);
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${safeFileName}"`,
+    );
+
+    return new StreamableFile(file.buffer);
+  }
+
+  @Delete(':id/attachments/:attachmentId')
+  @ApiOperation({ summary: 'Delete a task attachment' })
+  @ApiNotFoundResponse({ description: 'Task or attachment not found' })
+  deleteAttachment(
+    @Param('id') taskId: string,
+    @Param('attachmentId') attachmentId: string,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.tasksService.deleteAttachment(taskId, attachmentId, user.id);
   }
 }

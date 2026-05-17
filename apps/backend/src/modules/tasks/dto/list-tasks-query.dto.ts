@@ -35,6 +35,16 @@ export class ListTasksQueryDto {
   @MaxLength(100)
   search?: string;
 
+  @ApiPropertyOptional({
+    example: 'frontend',
+    maxLength: 30,
+    description: 'Filter tasks by a single tag name',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  tag?: string;
+
   @ApiPropertyOptional({ example: '2026-05-01T00:00:00.000Z' })
   @IsOptional()
   @IsISO8601()

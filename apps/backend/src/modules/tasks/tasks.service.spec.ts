@@ -20,6 +20,21 @@ const mockPrisma = {
     create: jest.fn(),
     deleteMany: jest.fn(),
   },
+  taskAttachment: {
+    findMany: jest.fn(),
+    findFirst: jest.fn(),
+    create: jest.fn(),
+    delete: jest.fn(),
+    deleteMany: jest.fn(),
+  },
+  taskTag: {
+    deleteMany: jest.fn(),
+    createMany: jest.fn(),
+  },
+  tag: {
+    createMany: jest.fn(),
+    findMany: jest.fn(),
+  },
   $transaction: jest.fn(),
 };
 
@@ -57,6 +72,7 @@ describe('TasksService', () => {
         id: 'task-1',
         status: Status.TODO,
         assigneeId: null,
+        tags: [],
       });
 
       await expect(
@@ -79,6 +95,7 @@ describe('TasksService', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
         assignee: null,
+        tags: [],
       });
 
       const tx = {
@@ -95,6 +112,21 @@ describe('TasksService', () => {
             createdAt: new Date(),
             updatedAt: new Date(),
             assignee: null,
+            tags: [],
+          }),
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'task-1',
+            title: 'Task',
+            description: null,
+            status: Status.IN_PROGRESS,
+            priority: Priority.MEDIUM,
+            dueDate: null,
+            assigneeId: null,
+            createdById: 'user-1',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            assignee: null,
+            tags: [],
           }),
         },
         taskHistory: {
@@ -140,6 +172,7 @@ describe('TasksService', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
         assignee: null,
+        tags: [],
       };
 
       mockPrisma.task.findFirst.mockResolvedValue(ownedTask);
@@ -148,7 +181,13 @@ describe('TasksService', () => {
         status: Status.TODO,
       });
 
-      expect(result).toEqual(ownedTask);
+      expect(result).toEqual(
+        expect.objectContaining({
+          id: ownedTask.id,
+          status: ownedTask.status,
+          tags: [],
+        }),
+      );
       expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });
   });

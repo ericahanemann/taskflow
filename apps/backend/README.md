@@ -1,6 +1,6 @@
 # TaskFlow Backend (NestJS)
 
-Backend API for TaskFlow, implemented as a NestJS modular monolith with Prisma, PostgreSQL, JWT cookie auth, Swagger docs, throttling, and BullMQ queue producer integration.
+Backend API for TaskFlow, implemented as a NestJS modular monolith with Prisma, PostgreSQL, JWT cookie auth, Swagger docs, throttling, Kanban tasks, dashboard metrics, tags.
 
 ## Environment Variables
 
@@ -59,6 +59,16 @@ The API uses cookie JWT auth. In Swagger, authenticate with the `token` cookie s
 - `PATCH /api/tasks/:id/status`
 - `DELETE /api/tasks/:id`
 - `GET /api/tasks/:id/history`
+- `POST /api/tasks/:id/attachments`
+- `GET /api/tasks/:id/attachments`
+- `GET /api/tasks/:id/attachments/:attachmentId/download`
+- `DELETE /api/tasks/:id/attachments/:attachmentId`
+
+Tasks support tags on create/update (`tags: string[]`) and list filtering by `tag`.
+
+### Users (protected)
+
+- `GET /api/users?search=&page=&limit=`
 
 ### Dashboard (protected)
 

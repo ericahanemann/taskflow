@@ -281,6 +281,118 @@ describe('Tasks and Dashboard (e2e)', () => {
         .set('Cookie', cookieB)
         .expect(404);
     });
+
+    it('supports tags on create and update', async () => {
+      const cookie = await registerAndGetCookie(USER_A);
+
+      const createResponse = await request(app.getHttpServer())
+        .post('/api/tasks')
+        .set('Cookie', cookie)
+        .send({
+          title: 'Tagged task',
+          tags: ['frontend', 'Urgente', 'frontend'],
+        })
+        .expect(201);
+
+      expect(createResponse.body.tags).toEqual(['frontend', 'urgente']);
+
+      const taskId = createResponse.body.id as string;
+
+      const updateResponse = await request(app.getHttpServer())
+        .patch(`/api/tasks/${taskId}`)
+        .set('Cookie', cookie)
+        .send({
+          tags: ['backend', 'api'],
+        })
+        .expect(200);
+
+      expect(updateResponse.body.tags).toEqual(['backend', 'api']);
+
+      const filteredListResponse = await request(app.getHttpServer())
+        .get('/api/tasks')
+        .set('Cookie', cookie)
+        .query({ tag: 'backend' })
+        .expect(200);
+
+      expect(filteredListResponse.body.meta.total).toBe(1);
+      expect(filteredListResponse.body.data[0].id).toBe(taskId);
+    });
+
+    it('supports attachment upload/list/download/delete lifecycle', async () => {
+      const cookie = await registerAndGetCookie(USER_A);
+
+      const createResponse = await request(app.getHttpServer())
+        .post('/api/tasks')
+        .set('Cookie', cookie)
+        .send({ title: 'Task with attachment' })
+        .expect(201);
+
+      const taskId = createResponse.body.id as string;
+
+      const uploadResponse = await request(app.getHttpServer())
+        .post(`/api/tasks/${taskId}/attachments`)
+        .set('Cookie', cookie)
+        .attach('file', Buffer.from('contract'), {
+          filename: 'contract.txt',
+          contentType: 'text/plain',
+        })
+        .expect(201);
+
+      expect(uploadResponse.body).toMatchObject({
+        id: expect.any(String),
+        taskId,
+        originalName: 'contract.txt',
+      });
+
+      const attachmentId = uploadResponse.body.id as string;
+
+      const listResponse = await request(app.getHttpServer())
+        .get(`/api/tasks/${taskId}/attachments`)
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(listResponse.body).toHaveLength(1);
+      expect(listResponse.body[0].id).toBe(attachmentId);
+
+      const downloadResponse = await request(app.getHttpServer())
+        .get(`/api/tasks/${taskId}/attachments/${attachmentId}/download`)
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(downloadResponse.headers['content-type']).toContain('text/plain');
+
+      await request(app.getHttpServer())
+        .delete(`/api/tasks/${taskId}/attachments/${attachmentId}`)
+        .set('Cookie', cookie)
+        .expect(200);
+
+      const listAfterDeleteResponse = await request(app.getHttpServer())
+        .get(`/api/tasks/${taskId}/attachments`)
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(listAfterDeleteResponse.body).toHaveLength(0);
+    });
+  });
+
+  describe('Users endpoint flow', () => {
+    it('lists users for assignee selection', async () => {
+      const cookieA = await registerAndGetCookie(USER_A);
+      await registerAndGetCookie(USER_B);
+
+      const response = await request(app.getHttpServer())
+        .get('/api/users')
+        .set('Cookie', cookieA)
+        .query({ search: 'alan' })
+        .expect(200);
+
+      expect(response.body.meta.total).toBe(1);
+      expect(response.body.data[0]).toMatchObject({
+        name: USER_B.name,
+        email: USER_B.email,
+      });
+      expect(response.body.data[0].password).toBeUndefined();
+    });
   });
 
   describe('Dashboard endpoint flow', () => {

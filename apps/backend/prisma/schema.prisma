@@ -15,6 +15,9 @@ model User {
 
   tasksCreated  Task[] @relation("CreatedBy")
   tasksAssigned Task[] @relation("AssignedTo")
+  historyChanges TaskHistory[] @relation("TaskHistoryChangedBy")
+  tags          Tag[]
+  attachments   TaskAttachment[]
 }
 
 model Task {
@@ -32,6 +35,8 @@ model Task {
   assignee  User?  @relation("AssignedTo", fields: [assigneeId], references: [id])
   createdBy User   @relation("CreatedBy", fields: [createdById], references: [id])
   history   TaskHistory[]
+  tags      TaskTag[]
+  attachments TaskAttachment[]
 }
 
 model TaskHistory {
@@ -42,7 +47,46 @@ model TaskHistory {
   changedBy  String
   createdAt  DateTime @default(now())
 
-  task Task @relation(fields: [taskId], references: [id])
+  task          Task @relation(fields: [taskId], references: [id])
+  changedByUser User @relation("TaskHistoryChangedBy", fields: [changedBy], references: [id])
+}
+
+model Tag {
+  id          String   @id @default(cuid())
+  name        String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  createdBy User      @relation(fields: [createdById], references: [id])
+  tasks     TaskTag[]
+
+  @@unique([createdById, name])
+}
+
+model TaskTag {
+  taskId String
+  tagId  String
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, tagId])
+}
+
+model TaskAttachment {
+  id           String   @id @default(cuid())
+  taskId        String
+  uploadedById  String
+  originalName  String
+  storagePath   String
+  mimeType      String
+  sizeBytes     Int
+  createdAt     DateTime @default(now())
+
+  task       Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploadedBy User @relation(fields: [uploadedById], references: [id])
+
+  @@index([taskId, createdAt])
 }
 
 enum Status {

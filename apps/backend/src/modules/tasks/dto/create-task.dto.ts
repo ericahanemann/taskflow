@@ -2,12 +2,15 @@ import { Priority, Status } from '@prisma/client';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
   IsEnum,
   IsISO8601,
   IsOptional,
   IsString,
-  MaxLength,
   MinLength,
+  MaxLength,
 } from 'class-validator';
 
 export class CreateTaskDto {
@@ -59,4 +62,30 @@ export class CreateTaskDto {
   @IsString()
   @MaxLength(191)
   assigneeId?: string | null;
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: ['frontend', 'urgente'],
+    description: 'Optional task tags. Duplicates are removed server-side.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  @MaxLength(30, { each: true })
+  @Transform(({ value }: { value: unknown }) => {
+    if (!Array.isArray(value)) {
+      return value;
+    }
+
+    const normalized = value
+      .filter((item): item is string => typeof item === 'string')
+      .map((item) => item.trim().toLowerCase())
+      .filter((item) => item.length > 0);
+
+    return Array.from(new Set(normalized));
+  })
+  tags?: string[];
 }

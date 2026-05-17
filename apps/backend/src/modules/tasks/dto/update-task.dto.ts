@@ -2,6 +2,9 @@ import { Priority } from '@prisma/client';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
   IsEnum,
   IsISO8601,
   IsOptional,
@@ -57,4 +60,35 @@ export class UpdateTaskDto {
   @IsString()
   @MaxLength(191)
   assigneeId?: string | null;
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: ['frontend', 'api'],
+    nullable: true,
+    description: 'Provide [] (or null) to clear all tags.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  @MaxLength(30, { each: true })
+  @Transform(({ value }: { value: unknown }) => {
+    if (value === null) {
+      return [];
+    }
+
+    if (!Array.isArray(value)) {
+      return value;
+    }
+
+    const normalized = value
+      .filter((item): item is string => typeof item === 'string')
+      .map((item) => item.trim().toLowerCase())
+      .filter((item) => item.length > 0);
+
+    return Array.from(new Set(normalized));
+  })
+  tags?: string[];
 }
