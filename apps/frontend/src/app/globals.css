@@ -129,6 +129,12 @@
   }
 }
 
+@layer components {
+  .neon-title {
+    @apply bg-linear-45 from-white to-violet-300 bg-clip-text text-transparent drop-shadow-[0_0_7px_rgba(196,181,253,0.4)];
+  }
+}
+
 @layer utilities {
   .logo-font {
     font-family: var(--font-logo), var(--font-sans), sans-serif;

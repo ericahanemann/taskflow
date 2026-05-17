@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+/**
+ * @schema loginSchema
+ * @description Validates login form input: email (required, valid email, trimmed lowercase) and password (required).
+ */
 export const loginSchema = z.object({
   email: z
     .string()
@@ -10,6 +14,16 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Senha é obrigatória"),
 });
 
+/**
+ * @type LoginFormValues
+ * @description Type-safe login form values inferred from loginSchema.
+ */
+export type LoginFormValues = z.infer<typeof loginSchema>;
+
+/**
+ * @schema registerSchema
+ * @description Validates register form input: name (2-100 chars), email (required, valid), password (8-72 chars, must match confirm).
+ */
 export const registerSchema = z
   .object({
     name: z
@@ -43,5 +57,8 @@ export const registerSchema = z
     }
   });
 
-export type LoginFormValues = z.infer<typeof loginSchema>;
+/**
+ * @type RegisterFormValues
+ * @description Type-safe register form values inferred from registerSchema.
+ */
 export type RegisterFormValues = z.infer<typeof registerSchema>;

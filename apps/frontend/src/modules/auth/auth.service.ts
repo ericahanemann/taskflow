@@ -1,7 +1,10 @@
 import { api } from "@/lib/api";
 import type { LoginFormValues, RegisterFormValues } from "./auth.schemas";
 
-// must match what the backend returns from GET /auth/me and POST /auth/register.
+/**
+ * @type User
+ * @description Authenticated user object. Must match backend response from GET /auth/me and POST /auth/register.
+ */
 export interface User {
   id: string;
   name: string;
@@ -9,6 +12,10 @@ export interface User {
   createdAt: string;
 }
 
+/**
+ * @service authService
+ * @description Handles auth API calls: login, register, fetch current user, logout.
+ */
 export const authService = {
   async login(
     data: Pick<LoginFormValues, "email" | "password">,
