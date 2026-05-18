@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Priority, Status } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { TasksService } from './tasks.service';
 
 const mockPrisma = {
@@ -42,6 +43,12 @@ const mockUsersService = {
   findById: jest.fn(),
 };
 
+const mockNotifications = {
+  notifyTaskAssigned: jest.fn(),
+  notifyStatusChanged: jest.fn(),
+  notifyDueSoon: jest.fn(),
+};
+
 describe('TasksService', () => {
   let tasksService: TasksService;
 
@@ -51,6 +58,7 @@ describe('TasksService', () => {
         TasksService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: UsersService, useValue: mockUsersService },
+        { provide: NotificationsService, useValue: mockNotifications },
       ],
     }).compile();
 
@@ -202,6 +210,158 @@ describe('TasksService', () => {
           dueTo: '2026-05-01T00:00:00.000Z',
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('notifications — self-assignment skip', () => {
+    const taskWithAssignee = {
+      id: 'task-1',
+      title: 'Task',
+      description: null,
+      status: Status.TODO,
+      priority: Priority.MEDIUM,
+      dueDate: null,
+      assigneeId: 'user-2',
+      createdById: 'user-1',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      assignee: { id: 'user-2', name: 'Bob', email: 'bob@example.com' },
+      tags: [],
+    };
+
+    beforeEach(() => {
+      mockUsersService.findById.mockResolvedValue({
+        id: 'user-1',
+        name: 'Alice',
+        email: 'alice@example.com',
+      });
+
+      mockPrisma.$transaction.mockImplementation(
+        async (callback: (tx: unknown) => Promise<unknown>) => {
+          const tx = {
+            task: {
+              create: jest.fn().mockResolvedValue({ id: 'task-1' }),
+              update: jest.fn().mockResolvedValue({ id: 'task-1' }),
+              findFirst: jest.fn().mockResolvedValue(taskWithAssignee),
+            },
+            taskHistory: { create: jest.fn().mockResolvedValue({}) },
+            taskTag: { deleteMany: jest.fn(), createMany: jest.fn() },
+            tag: {
+              createMany: jest.fn(),
+              findMany: jest.fn().mockResolvedValue([]),
+            },
+          };
+          return callback(tx);
+        },
+      );
+    });
+
+    it('enqueues task.assigned when assignee is different from the actor', async () => {
+      mockNotifications.notifyTaskAssigned.mockResolvedValue(undefined);
+
+      await tasksService.createTask('user-1', {
+        title: 'New task',
+        assigneeId: 'user-2',
+      });
+
+      expect(mockNotifications.notifyTaskAssigned).toHaveBeenCalledTimes(1);
+      expect(mockNotifications.notifyTaskAssigned).toHaveBeenCalledWith(
+        expect.objectContaining({
+          taskId: 'task-1',
+          assigneeEmail: 'bob@example.com',
+          assignedByName: 'Alice',
+        }),
+      );
+    });
+
+    it('skips task.assigned when the actor assigns the task to themselves', async () => {
+      const selfAssignedTask = {
+        ...taskWithAssignee,
+        assigneeId: 'user-1',
+        assignee: { id: 'user-1', name: 'Alice', email: 'alice@example.com' },
+      };
+
+      mockPrisma.$transaction.mockImplementation(
+        async (callback: (tx: unknown) => Promise<unknown>) => {
+          const tx = {
+            task: {
+              create: jest.fn().mockResolvedValue({ id: 'task-1' }),
+              findFirst: jest.fn().mockResolvedValue(selfAssignedTask),
+            },
+            taskTag: { deleteMany: jest.fn(), createMany: jest.fn() },
+            tag: {
+              createMany: jest.fn(),
+              findMany: jest.fn().mockResolvedValue([]),
+            },
+          };
+          return callback(tx);
+        },
+      );
+
+      await tasksService.createTask('user-1', {
+        title: 'New task',
+        assigneeId: 'user-1', // self-assign
+      });
+
+      expect(mockNotifications.notifyTaskAssigned).not.toHaveBeenCalled();
+    });
+
+    it('enqueues task.status-changed when the assignee is not the actor', async () => {
+      mockPrisma.task.findFirst.mockResolvedValue(taskWithAssignee);
+      mockNotifications.notifyStatusChanged.mockResolvedValue(undefined);
+
+      const tx = {
+        task: {
+          update: jest.fn(),
+          findFirst: jest.fn().mockResolvedValue(taskWithAssignee),
+        },
+        taskHistory: { create: jest.fn().mockResolvedValue({}) },
+      };
+
+      mockPrisma.$transaction.mockImplementation(
+        async (callback: (tx: unknown) => Promise<unknown>) => callback(tx),
+      );
+
+      await tasksService.updateTaskStatus('task-1', 'user-1', {
+        status: Status.IN_PROGRESS,
+      });
+
+      expect(mockNotifications.notifyStatusChanged).toHaveBeenCalledTimes(1);
+      expect(mockNotifications.notifyStatusChanged).toHaveBeenCalledWith(
+        expect.objectContaining({
+          taskId: 'task-1',
+          fromStatus: Status.TODO,
+          toStatus: Status.IN_PROGRESS,
+          assigneeEmail: 'bob@example.com',
+        }),
+      );
+    });
+
+    it('skips task.status-changed when there is no assignee', async () => {
+      const taskNoAssignee = {
+        ...taskWithAssignee,
+        assigneeId: null,
+        assignee: null,
+      };
+      mockPrisma.task.findFirst.mockResolvedValue(taskNoAssignee);
+
+      const tx = {
+        task: {
+          update: jest.fn(),
+          findFirst: jest.fn().mockResolvedValue(taskNoAssignee),
+        },
+        taskHistory: { create: jest.fn().mockResolvedValue({}) },
+      };
+
+      mockPrisma.$transaction.mockImplementation(
+        async (callback: (tx: unknown) => Promise<unknown>) => callback(tx),
+      );
+
+      await tasksService.updateTaskStatus('task-1', 'user-1', {
+        status: Status.IN_PROGRESS,
+      });
+
+      expect(mockNotifications.notifyStatusChanged).not.toHaveBeenCalled();
     });
   });
 });
