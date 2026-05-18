@@ -1,26 +1,79 @@
 "use client";
 
+import { useState } from "react";
+import { DateRange } from "react-day-picker";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { STATUS_LABELS, type TaskStatus } from "@/modules/kanban/types";
 import { useDashboardMetrics } from "@/modules/dashboard/use-dashboard";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { StatusPieChart } from "./status-pie-chart";
+import { CompletionFlowChart } from "./completion-flow-chart";
+import { Button } from "@/components/ui/button";
+import { X } from "lucide-react";
+
+type PeriodFilter = "today" | "7days" | "30days";
 
 export function DashboardMetrics() {
-  const { data, isLoading, error } = useDashboardMetrics();
+  const [globalDateRange, setGlobalDateRange] = useState<
+    DateRange | undefined
+  >();
+  const [completionPeriod, setCompletionPeriod] =
+    useState<PeriodFilter>("30days");
+
+  // Calculate date range based on completion period filter
+  const getCompletionDateRange = () => {
+    const to = new Date();
+    const from = new Date();
+
+    switch (completionPeriod) {
+      case "today":
+        from.setHours(0, 0, 0, 0);
+        break;
+      case "7days":
+        from.setDate(from.getDate() - 7);
+        break;
+      case "30days":
+        from.setDate(from.getDate() - 30);
+        break;
+    }
+
+    return { from, to };
+  };
+
+  // Determine which date range to use for the API call
+  const effectiveDateRange =
+    globalDateRange?.from && globalDateRange?.to
+      ? {
+          from: globalDateRange.from.toISOString(),
+          to: globalDateRange.to.toISOString(),
+        }
+      : (() => {
+          const range = getCompletionDateRange();
+          return {
+            from: range.from.toISOString(),
+            to: range.to.toISOString(),
+          };
+        })();
+
+  const { data, isLoading, error } = useDashboardMetrics(effectiveDateRange);
+
+  const isGlobalFilterActive = !!(globalDateRange?.from && globalDateRange?.to);
+
+  const handleClearGlobalFilter = () => {
+    setGlobalDateRange(undefined);
+  };
 
   if (isLoading) {
     return (
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {[1, 2, 3, 4].map((i) => (
-          <Card key={i}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <Skeleton className="h-4 w-24" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-8 w-16" />
-            </CardContent>
-          </Card>
-        ))}
+      <div className="space-y-6">
+        <div className="flex items-center gap-4">
+          <Skeleton className="h-10 w-75" />
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Skeleton className="h-87.5" />
+          <Skeleton className="h-87.5" />
+        </div>
+        <Skeleton className="h-125" />
       </div>
     );
   }
@@ -39,84 +92,86 @@ export function DashboardMetrics() {
     return null;
   }
 
-  const totalTasks = data.cardsByStatus.reduce(
-    (acc, card) => acc + card.count,
-    0,
-  );
-
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {data.cardsByStatus.map((card) => (
-          <Card key={card.status}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                {STATUS_LABELS[card.status as TaskStatus]}
-              </CardTitle>
+      {/* Global Date Range Filter */}
+      <div className="flex items-center gap-4">
+        <DateRangePicker
+          date={globalDateRange}
+          onDateChange={setGlobalDateRange}
+        />
+        {isGlobalFilterActive && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleClearGlobalFilter}
+            className="h-10"
+          >
+            <X className="h-4 w-4 mr-2" />
+            Limpar filtro
+          </Button>
+        )}
+      </div>
+
+      {/* Status Pie Chart and Overdue/Assignee Cards */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <StatusPieChart data={data.cardsByStatus} />
+
+        <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Tarefas Atrasadas</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{card.count}</div>
-              <p className="text-xs text-muted-foreground">
-                {totalTasks > 0
-                  ? `${Math.round((card.count / totalTasks) * 100)}% do total`
-                  : "0% do total"}
+              <div className="text-3xl font-bold text-destructive">
+                {data.overdueCount}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {data.overdueCount === 1
+                  ? "tarefa atrasada"
+                  : "tarefas atrasadas"}
               </p>
             </CardContent>
           </Card>
-        ))}
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Distribuição por Responsável</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {data.tasksByAssignee.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Nenhum responsável atribuído
+                  </p>
+                ) : (
+                  data.tasksByAssignee.slice(0, 5).map((assignee, index) => (
+                    <div
+                      key={index}
+                      className="flex items-center justify-between"
+                    >
+                      <span className="text-sm">
+                        {assignee.assigneeName ?? "Sem responsável"}
+                      </span>
+                      <span className="text-sm font-medium">
+                        {assignee.count}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Tarefas Atrasadas</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-destructive">
-              {data.overdueCount}
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {data.overdueCount === 1
-                ? "tarefa atrasada"
-                : "tarefas atrasadas"}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Distribuição por Responsável</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {data.tasksByAssignee.slice(0, 5).map((assignee, index) => (
-                <div key={index} className="flex items-center justify-between">
-                  <span className="text-sm">
-                    {assignee.assigneeName ?? "Sem responsável"}
-                  </span>
-                  <span className="text-sm font-medium">{assignee.count}</span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
+      {/* Completion Flow Chart */}
       {data.completionSeriesOverTime.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Conclusões nos Últimos 30 Dias</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">
-              Total de tarefas concluídas:{" "}
-              {data.completionSeriesOverTime.reduce(
-                (acc, entry) => acc + entry.count,
-                0,
-              )}
-            </p>
-          </CardContent>
-        </Card>
+        <CompletionFlowChart
+          data={data.completionSeriesOverTime}
+          disabled={isGlobalFilterActive}
+          onPeriodChange={setCompletionPeriod}
+        />
       )}
     </div>
   );
