@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import type { Task, TaskPriority, TaskStatus } from "@/modules/kanban/types";
+import type { AxiosProgressEvent } from "axios";
 
 export interface CreateTaskDto {
   title: string;
@@ -7,15 +8,17 @@ export interface CreateTaskDto {
   status?: TaskStatus;
   priority?: TaskPriority;
   dueDate?: string;
-  assigneeId?: string;
+  assigneeId?: string | null;
+  tags?: string[];
 }
 
 export interface UpdateTaskDto {
   title?: string;
   description?: string;
   priority?: TaskPriority;
-  dueDate?: string;
-  assigneeId?: string;
+  dueDate?: string | null;
+  assigneeId?: string | null;
+  tags?: string[];
 }
 
 export interface UpdateTaskStatusDto {
@@ -29,6 +32,7 @@ export interface ListTasksParams {
   priority?: TaskPriority;
   assigneeId?: string;
   search?: string;
+  tag?: string;
   dueFrom?: string;
   dueTo?: string;
 }
@@ -66,6 +70,19 @@ export interface ListTaskHistoryResponse {
   };
 }
 
+export interface TaskAttachment {
+  id: string;
+  taskId: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+interface UploadTaskAttachmentOptions {
+  onUploadProgress?: (event: AxiosProgressEvent) => void;
+}
+
 export const tasksService = {
   async list(params?: ListTasksParams): Promise<ListTasksResponse> {
     const response = await api.get<ListTasksResponse>("/tasks", { params });
@@ -100,5 +117,44 @@ export const tasksService = {
       { params },
     );
     return response.data;
+  },
+
+  async listAttachments(id: string): Promise<TaskAttachment[]> {
+    const response = await api.get<TaskAttachment[]>(
+      `/tasks/${id}/attachments`,
+    );
+    return response.data;
+  },
+
+  async uploadAttachment(
+    id: string,
+    file: File,
+    options?: UploadTaskAttachmentOptions,
+  ): Promise<TaskAttachment> {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const response = await api.post<TaskAttachment>(
+      `/tasks/${id}/attachments`,
+      formData,
+      {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+        onUploadProgress: options?.onUploadProgress,
+      },
+    );
+
+    return response.data;
+  },
+
+  async deleteAttachment(taskId: string, attachmentId: string): Promise<void> {
+    await api.delete(`/tasks/${taskId}/attachments/${attachmentId}`);
+  },
+
+  getAttachmentDownloadUrl(taskId: string, attachmentId: string): string {
+    const baseURL =
+      api.defaults.baseURL ?? process.env.NEXT_PUBLIC_API_URL ?? "";
+    return `${baseURL}/tasks/${taskId}/attachments/${attachmentId}/download`;
   },
 };

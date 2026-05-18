@@ -3,7 +3,14 @@
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { CalendarIcon } from "lucide-react";
+import {
+  CalendarIcon,
+  Download,
+  Loader2,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,14 +37,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import {
   PRIORITY_LABELS,
+  STATUS_LABELS,
   type TaskItem,
   type TaskPriority,
 } from "@/modules/kanban/types";
-import { useUpdateTask } from "@/modules/tasks/use-tasks";
+import { tasksService } from "@/modules/tasks/tasks.service";
+import {
+  useDeleteTaskAttachment,
+  useDeleteTask,
+  useTaskAttachments,
+  useTaskHistory,
+  useUpdateTask,
+  useUploadTaskAttachment,
+} from "@/modules/tasks/use-tasks";
+import { useUsersForAssignee } from "@/modules/users/use-users";
 
 interface EditTaskDialogProps {
   task: TaskItem | null;
@@ -48,22 +66,48 @@ interface EditTaskDialogProps {
 interface TaskDraft {
   title: string;
   description: string;
-  assignee: string;
+  assigneeId: string | null;
   priority: TaskPriority;
   dueDate: Date | null;
-  tagsText: string;
+  tagsInput: string;
+  tags: string[];
 }
 
 function buildDraft(task: TaskItem): TaskDraft {
   return {
     title: task.title,
     description: task.description,
-    assignee: task.assignee,
+    assigneeId: task.assigneeId,
     priority: task.priority,
     dueDate: task.dueDate ? new Date(task.dueDate) : null,
-    tagsText: task.tags.join(", "),
+    tagsInput: "",
+    tags: task.tags,
   };
 }
+
+function normalizeTag(value: string) {
+  return value.trim().toLowerCase();
+}
+
+function formatBytes(sizeBytes: number) {
+  if (sizeBytes < 1024) {
+    return `${sizeBytes} B`;
+  }
+  if (sizeBytes < 1024 * 1024) {
+    return `${(sizeBytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+const ACCEPTED_ATTACHMENT_MIME_TYPES = [
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "text/plain",
+];
+
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const HISTORY_PAGE_SIZE = 10;
 
 export function EditTaskDialog({
   task,
@@ -71,31 +115,98 @@ export function EditTaskDialog({
   onOpenChange,
 }: EditTaskDialogProps) {
   const [draft, setDraft] = useState<TaskDraft | null>(null);
-  const [draftTaskId, setDraftTaskId] = useState<string | null>(null);
+  const [assigneeSearch, setAssigneeSearch] = useState("");
+  const [historyPage, setHistoryPage] = useState(1);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [selectedUploadFileName, setSelectedUploadFileName] = useState<
+    string | null
+  >(null);
+  const [lastTaskId, setLastTaskId] = useState<string | null>(null);
+
   const updateTaskMutation = useUpdateTask();
+  const deleteTaskMutation = useDeleteTask();
+  const uploadAttachmentMutation = useUploadTaskAttachment(task?.id ?? "");
+  const deleteAttachmentMutation = useDeleteTaskAttachment(task?.id ?? "");
 
-  // reset draft when task changes
-  if (open && task?.id !== draftTaskId) {
-    setDraftTaskId(task?.id ?? null);
-    setDraft(task ? buildDraft(task) : null);
-  }
-
-  // clear draft when dialog closes
-  if (!open && draftTaskId !== null) {
-    setDraftTaskId(null);
+  // Initialize draft when dialog opens with a new task
+  if (open && task && task.id !== lastTaskId) {
+    setDraft(buildDraft(task));
+    setLastTaskId(task.id);
+    setHistoryPage(1);
+  } else if (!open && lastTaskId !== null) {
+    // Reset when dialog closes
     setDraft(null);
+    setLastTaskId(null);
+    setAssigneeSearch("");
+    setHistoryPage(1);
+    setSelectedUploadFileName(null);
+    setUploadProgress(null);
   }
 
-  const tagPreview = useMemo(() => {
+  const usersQuery = useUsersForAssignee({
+    search: assigneeSearch || undefined,
+    page: 1,
+    limit: 20,
+  });
+
+  const historyQuery = useTaskHistory(
+    task?.id ?? "",
+    { page: historyPage, limit: HISTORY_PAGE_SIZE },
+    open && Boolean(task?.id),
+  );
+
+  const attachmentsQuery = useTaskAttachments(
+    task?.id ?? "",
+    open && Boolean(task?.id),
+  );
+
+  const assigneeName = useMemo(() => {
     if (!draft) {
-      return [];
+      return null;
     }
 
-    return draft.tagsText
-      .split(",")
-      .map((tag) => tag.trim().toLowerCase())
-      .filter(Boolean);
-  }, [draft]);
+    const selected = usersQuery.data?.data.find(
+      (user) => user.id === draft.assigneeId,
+    );
+
+    return selected?.name ?? task?.assigneeName ?? null;
+  }, [draft, usersQuery.data, task?.assigneeName]);
+
+  function addTag() {
+    const raw = draft?.tagsInput ?? "";
+    const normalized = normalizeTag(raw);
+
+    if (!draft || !normalized) {
+      return;
+    }
+
+    if (draft.tags.includes(normalized)) {
+      setDraft({ ...draft, tagsInput: "" });
+      return;
+    }
+
+    if (draft.tags.length >= 20) {
+      toast.error("Limite de 20 tags por card.");
+      return;
+    }
+
+    setDraft({
+      ...draft,
+      tagsInput: "",
+      tags: [...draft.tags, normalized],
+    });
+  }
+
+  function removeTag(tagToRemove: string) {
+    if (!draft) {
+      return;
+    }
+
+    setDraft({
+      ...draft,
+      tags: draft.tags.filter((tag) => tag !== tagToRemove),
+    });
+  }
 
   function handleSave() {
     if (!task || !draft) {
@@ -116,9 +227,9 @@ export function EditTaskDialog({
           title,
           description: draft.description.trim() || undefined,
           priority: draft.priority,
-          dueDate: draft.dueDate
-            ? format(draft.dueDate, "yyyy-MM-dd")
-            : undefined,
+          dueDate: draft.dueDate ? draft.dueDate.toISOString() : null,
+          assigneeId: draft.assigneeId,
+          tags: draft.tags,
         },
       },
       {
@@ -127,6 +238,64 @@ export function EditTaskDialog({
         },
       },
     );
+  }
+
+  function handleFileUpload(file: File | null) {
+    if (!task || !file) {
+      return;
+    }
+
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      toast.error("Arquivo maior que 10MB.");
+      return;
+    }
+
+    if (!ACCEPTED_ATTACHMENT_MIME_TYPES.includes(file.type)) {
+      toast.error("Tipo de arquivo nao permitido.");
+      return;
+    }
+
+    setSelectedUploadFileName(file.name);
+    setUploadProgress(0);
+
+    uploadAttachmentMutation.mutate(
+      {
+        file,
+        onUploadProgress: (progress) => setUploadProgress(progress),
+      },
+      {
+        onSettled: () => {
+          setUploadProgress(null);
+          setSelectedUploadFileName(null);
+        },
+      },
+    );
+  }
+
+  function handleDeleteAttachment(attachmentId: string) {
+    if (!window.confirm("Remover este anexo?")) {
+      return;
+    }
+
+    deleteAttachmentMutation.mutate({ attachmentId });
+  }
+
+  function handleDeleteTask() {
+    if (!task) {
+      return;
+    }
+
+    if (
+      !window.confirm("Excluir este card? Essa acao nao pode ser desfeita.")
+    ) {
+      return;
+    }
+
+    deleteTaskMutation.mutate(task.id, {
+      onSuccess: () => {
+        onOpenChange(false);
+      },
+    });
   }
 
   if (!task || !draft) {
@@ -139,7 +308,8 @@ export function EditTaskDialog({
         <DialogHeader>
           <DialogTitle>Editar card</DialogTitle>
           <DialogDescription>
-            Ajuste os dados da tarefa sem sair do board.
+            Ajuste os dados da tarefa sem sair do board. O card sera salvo
+            somente quando a API confirmar a atualizacao.
           </DialogDescription>
         </DialogHeader>
 
@@ -184,21 +354,43 @@ export function EditTaskDialog({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="task-assignee">Responsavel</Label>
-              <Input
-                id="task-assignee"
-                value={draft.assignee}
-                onChange={(event) =>
-                  setDraft((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          assignee: event.target.value,
-                        }
-                      : prev,
-                  )
-                }
-                placeholder="Nome do responsavel"
-              />
+              <div className="space-y-2">
+                <Input
+                  id="task-assignee"
+                  value={assigneeSearch}
+                  onChange={(event) => setAssigneeSearch(event.target.value)}
+                  placeholder="Buscar por nome ou e-mail"
+                />
+                <Select
+                  value={draft.assigneeId ?? "unassigned"}
+                  onValueChange={(value) =>
+                    setDraft((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            assigneeId: value === "unassigned" ? null : value,
+                          }
+                        : prev,
+                    )
+                  }
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Selecione um responsavel">
+                      {draft.assigneeId
+                        ? (assigneeName ?? "Selecionado")
+                        : "Sem responsavel"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="unassigned">Sem responsavel</SelectItem>
+                    {(usersQuery.data?.data ?? []).map((user) => (
+                      <SelectItem key={user.id} value={user.id}>
+                        {user.name} ({user.email})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
             <div className="grid gap-2">
@@ -270,54 +462,254 @@ export function EditTaskDialog({
 
           <div className="grid gap-2">
             <Label htmlFor="task-tags">Tags</Label>
-            <Input
-              id="task-tags"
-              value={draft.tagsText}
-              onChange={(event) =>
-                setDraft((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        tagsText: event.target.value,
-                      }
-                    : prev,
-                )
-              }
-              placeholder="frontend, backlog, urgente"
-            />
+            <div className="flex gap-2">
+              <Input
+                id="task-tags"
+                value={draft.tagsInput}
+                onChange={(event) =>
+                  setDraft((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          tagsInput: event.target.value,
+                        }
+                      : prev,
+                  )
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === ",") {
+                    event.preventDefault();
+                    addTag();
+                  }
+                }}
+                placeholder="Digite uma tag e pressione Enter"
+                maxLength={30}
+              />
+              <Button type="button" variant="outline" onClick={addTag}>
+                Adicionar
+              </Button>
+            </div>
             <div className="flex flex-wrap gap-1">
-              {tagPreview.length > 0 ? (
-                tagPreview.map((tag) => (
-                  <Badge key={tag} variant="secondary">
+              {draft.tags.length > 0 ? (
+                draft.tags.map((tag) => (
+                  <Badge key={tag} variant="secondary" className="gap-1">
                     {tag}
+                    <button
+                      type="button"
+                      onClick={() => removeTag(tag)}
+                      className="rounded-sm hover:text-destructive"
+                      aria-label={`Remover tag ${tag}`}
+                    >
+                      <X className="size-3" />
+                    </button>
                   </Badge>
                 ))
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  Separe as tags por virgula.
+                  Sem tags neste card.
                 </p>
               )}
             </div>
           </div>
 
+          <div className="grid gap-3 rounded-lg border p-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium">Anexos</p>
+              <label className="inline-flex">
+                <input
+                  type="file"
+                  className="hidden"
+                  accept=".pdf,.png,.jpg,.jpeg,.txt"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] ?? null;
+                    handleFileUpload(file);
+                    event.target.value = "";
+                  }}
+                />
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  disabled={uploadAttachmentMutation.isPending}
+                  asChild
+                >
+                  <span>
+                    {uploadAttachmentMutation.isPending ? (
+                      <Loader2 className="size-3 animate-spin" />
+                    ) : (
+                      <Upload className="size-3" />
+                    )}
+                    Enviar
+                  </span>
+                </Button>
+              </label>
+            </div>
+
+            {uploadProgress !== null ? (
+              <p className="text-xs text-muted-foreground">
+                Enviando {selectedUploadFileName}: {uploadProgress}%
+              </p>
+            ) : null}
+
+            <div className="space-y-2">
+              {(attachmentsQuery.data ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">Nenhum anexo.</p>
+              ) : (
+                (attachmentsQuery.data ?? []).map((attachment) => (
+                  <div
+                    key={attachment.id}
+                    className="flex items-center justify-between gap-3 rounded-md border p-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium">
+                        {attachment.originalName}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {formatBytes(attachment.sizeBytes)} -{" "}
+                        {format(
+                          new Date(attachment.createdAt),
+                          "dd/MM/yyyy HH:mm",
+                        )}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <a
+                        href={tasksService.getAttachmentDownloadUrl(
+                          task.id,
+                          attachment.id,
+                        )}
+                        className="inline-flex"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <Button type="button" size="icon-xs" variant="outline">
+                          <Download className="size-3" />
+                        </Button>
+                      </a>
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="outline"
+                        onClick={() => handleDeleteAttachment(attachment.id)}
+                        disabled={deleteAttachmentMutation.isPending}
+                      >
+                        <Trash2 className="size-3" />
+                      </Button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
           <div className="rounded-lg border border-dashed p-3">
-            <p className="text-xs font-medium">Historico</p>
-            <p className="text-xs text-muted-foreground">
-              Integracao do historico real sera conectada com a API de
-              TaskHistory.
-            </p>
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-xs font-medium">Historico</p>
+              {historyQuery.data?.meta.totalPages &&
+              historyQuery.data.meta.totalPages > 1 ? (
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    disabled={historyPage <= 1}
+                    onClick={() =>
+                      setHistoryPage((prev) => Math.max(1, prev - 1))
+                    }
+                  >
+                    Anterior
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    disabled={historyPage >= historyQuery.data.meta.totalPages}
+                    onClick={() =>
+                      setHistoryPage((prev) =>
+                        Math.min(
+                          historyQuery.data?.meta.totalPages ?? prev,
+                          prev + 1,
+                        ),
+                      )
+                    }
+                  >
+                    Proxima
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+
+            {historyQuery.isLoading ? (
+              <p className="text-xs text-muted-foreground">
+                Carregando historico...
+              </p>
+            ) : historyQuery.isError ? (
+              <p className="text-xs text-destructive">
+                Erro ao carregar historico.
+              </p>
+            ) : (historyQuery.data?.data.length ?? 0) === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Sem movimentacoes para este card.
+              </p>
+            ) : (
+              <ScrollArea className="max-h-48 pr-3">
+                <div className="space-y-2">
+                  {historyQuery.data?.data.map((entry) => (
+                    <div key={entry.id} className="rounded border p-2 text-xs">
+                      <p className="font-medium">
+                        {entry.changedBy.name} moveu de{" "}
+                        {entry.fromStatus
+                          ? STATUS_LABELS[entry.fromStatus]
+                          : "-"}{" "}
+                        para {STATUS_LABELS[entry.toStatus]}
+                      </p>
+                      <p className="text-muted-foreground">
+                        {format(new Date(entry.changedAt), "dd/MM/yyyy HH:mm")}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            )}
           </div>
         </div>
 
         <DialogFooter>
           <Button
             type="button"
+            variant="destructive"
+            onClick={handleDeleteTask}
+            disabled={
+              deleteTaskMutation.isPending || updateTaskMutation.isPending
+            }
+          >
+            {deleteTaskMutation.isPending ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Trash2 className="size-4" />
+            )}
+            Excluir card
+          </Button>
+          <Button
+            type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
+            disabled={
+              updateTaskMutation.isPending || deleteTaskMutation.isPending
+            }
           >
             Cancelar
           </Button>
-          <Button type="button" onClick={handleSave}>
+          <Button
+            type="button"
+            onClick={handleSave}
+            disabled={
+              updateTaskMutation.isPending || deleteTaskMutation.isPending
+            }
+          >
+            {updateTaskMutation.isPending ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : null}
             Salvar alteracoes
           </Button>
         </DialogFooter>

@@ -8,3 +8,20 @@ export const api = axios.create({
     "Content-Type": "application/json",
   },
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (typeof window !== "undefined" && error?.response?.status === 401) {
+      const onAuthRoute =
+        window.location.pathname.startsWith("/login") ||
+        window.location.pathname.startsWith("/register");
+
+      if (!onAuthRoute) {
+        window.location.href = "/login";
+      }
+    }
+
+    return Promise.reject(error);
+  },
+);
