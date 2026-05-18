@@ -7,11 +7,12 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run services:up && npm run wait-for-postgres && npm run migrate && concurrently -n frontend,backend --kill-others-on-fail \"npm run dev --workspace=apps/frontend\" \"npm run start:dev --workspace=apps/backend\"",
+    "dev": "npm run services:up && npm run wait-for-postgres && npm run wait-for-redis && npm run migrate && concurrently -n frontend,backend --kill-others-on-fail \"npm run dev --workspace=apps/frontend\" \"npm run start:dev --workspace=apps/backend\"",
     "services:up": "docker compose up -d",
     "services:stop": "docker compose stop",
     "services:down": "docker compose down",
     "wait-for-postgres": "node scripts/wait-for-postgres.js",
+    "wait-for-redis": "node scripts/wait-for-redis.js",
     "migrate": "npm exec --workspace=apps/backend -- prisma migrate deploy",
     "lint:prettier:check": "prettier --check .",
     "lint:prettier:fix": "prettier --write .",

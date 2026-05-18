@@ -1,0 +1,32 @@
+# Dependencies — never copy host node_modules into the image
+node_modules
+apps/*/node_modules
+
+# Build outputs
+apps/*/dist
+apps/*/.next
+apps/*/coverage
+
+# Git
+.git
+.gitignore
+
+# Env files — injected by docker-compose at runtime
+.env
+.env.*
+
+# Editor
+.vscode
+.idea
+*.code-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Test artifacts
+apps/*/test-results

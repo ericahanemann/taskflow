@@ -236,3 +236,93 @@ Cada app tem suas regras específicas (`eslint-config-next` no frontend). A raiz
 A conexão para o CLI fica em `prisma.config.ts`. O `PrismaClient` em runtime usa `@prisma/adapter-pg` (adapter oficial para `pg`) em vez de um binário Rust embutido.
 
 ---
+
+## Notificações por Email (Worker Assíncrono)
+
+As notificações são processadas de forma **assíncrona** por um worker separado (`apps/worker`), desacoplado do backend HTTP. A comunicação entre eles ocorre via fila BullMQ no Redis.
+
+### Arquitetura
+
+```
+Backend (NestJS)
+  └─ NotificationsService.notifyXxx()
+       └─ BullMQ queue: "notifications" (Redis)
+              └─ Worker (apps/worker)
+                   └─ NotificationsProcessor
+                        └─ MailerService → nodemailer → SMTP
+```
+
+### Gatilhos de notificação
+
+| Evento              | Condição                                                  | Job enfileirado       |
+| ------------------- | --------------------------------------------------------- | --------------------- |
+| **Card atribuído**  | `assigneeId` definido/alterado em criar ou editar tarefa  | `task.assigned`       |
+| **Status alterado** | `PATCH /tasks/:id/status` com status diferente do atual   | `task.status-changed` |
+| **Prazo próximo**   | Cron a cada hora — tarefas com `dueDate` nas próximas 24h | `task.due-soon`       |
+
+### Regras de negócio
+
+- **Auto-notificação desabilitada**: se o usuário que executa a ação é o mesmo que seria notificado, o email é suprimido.
+  - Exemplo: se Alice atribui a tarefa a si mesma, Alice não recebe email.
+  - Exemplo: se Bob muda o status de uma tarefa atribuída a Bob, Bob não recebe email.
+- **Tarefas sem responsável** não geram notificações de status ou prazo.
+- **Tarefas DONE** são ignoradas pela verificação de prazo.
+- **Deduplicação de prazo próximo**: o job `task.due-soon` usa o ID `due-soon:{taskId}:{YYYY-MM-DD}`. BullMQ descarta silenciosamente um job com o mesmo ID se ele ainda estiver pendente na fila — o usuário recebe no máximo um email de aviso por (tarefa, dia).
+
+### Retry e falhas
+
+Cada job é configurado com **3 tentativas** e **backoff exponencial** a partir de 2s (~2s → ~4s → ~8s). Após todas as tentativas, o job vai para o estado `failed` e pode ser inspecionado via CLI do BullMQ.
+
+Falhas ao **enfileirar** (ex.: Redis indisponível) são capturadas com `try/catch` no `TasksService` — o log registra o erro mas a operação na tarefa **não é revertida**.
+
+### SMTP em desenvolvimento
+
+Use [Ethereal Email](https://ethereal.email) para gerar credenciais SMTP gratuitas de desenvolvimento. Toda mensagem enviada é capturada e exibida na interface do Ethereal sem ser entregue de verdade. O worker imprime a URL de preview no log:
+
+```
+Email preview (Ethereal): https://ethereal.email/message/...
+```
+
+Configure as credenciais no `.env`:
+
+```env
+SMTP_HOST=smtp.ethereal.email
+SMTP_PORT=587
+SMTP_USER=<gerado pelo Ethereal>
+SMTP_PASS=<gerado pelo Ethereal>
+SMTP_FROM="TaskFlow <no-reply@taskflow.dev>"
+```
+
+### Worker como serviço Docker
+
+O worker roda como serviço Docker Compose (`worker`). Ele depende do serviço `redis` e usa `REDIS_HOST=redis` (nome do serviço na rede interna do Docker). A variável `REDIS_HOST` no `.env` (`localhost`) é usada pelo **backend**, que roda localmente.
+
+| Serviço          | Como roda             | Conecta ao Redis via           |
+| ---------------- | --------------------- | ------------------------------ |
+| Backend (NestJS) | Local (`npm run dev`) | `localhost:6379`               |
+| Worker           | Docker Compose        | `redis:6379` (nome do serviço) |
+
+### Estrutura do worker
+
+```
+apps/worker/
+├── Dockerfile
+├── package.json
+├── tsconfig.json
+└── src/
+    ├── main.ts                                  # NestFactory.createApplicationContext
+    ├── worker.module.ts                         # módulo raiz (sem HTTP)
+    ├── notifications/
+    │   ├── notification.types.ts                # payloads (espelho do backend)
+    │   ├── notifications-processor.module.ts
+    │   ├── notifications.processor.ts           # @Processor('notifications')
+    │   └── notifications.processor.spec.ts
+    └── mailer/
+        ├── mailer.module.ts
+        ├── mailer.service.ts                    # wrapper do nodemailer
+        ├── mailer.service.spec.ts
+        └── templates/
+            ├── task-assigned.template.ts
+            ├── status-changed.template.ts
+            └── due-soon.template.ts
+```

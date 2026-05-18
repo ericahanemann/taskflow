@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Priority, Prisma, Status } from '@prisma/client';
@@ -9,6 +10,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { ListTaskHistoryQueryDto } from './dto/list-task-history-query.dto';
 import { ListTasksQueryDto } from './dto/list-tasks-query.dto';
@@ -59,9 +61,12 @@ type TaskPayload = Prisma.TaskGetPayload<{ select: typeof TASK_SELECT }>;
 
 @Injectable()
 export class TasksService {
+  private readonly logger = new Logger(TasksService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async listTasks(userId: string, query: ListTasksQueryDto) {
@@ -183,11 +188,30 @@ export class TasksService {
       return result;
     });
 
+    if (dto.assigneeId && task.assignee && dto.assigneeId !== userId) {
+      try {
+        const actor = await this.usersService.findById(userId);
+        await this.notifications.notifyTaskAssigned({
+          taskId: task.id,
+          taskTitle: task.title,
+          assigneeId: task.assignee.id,
+          assigneeEmail: task.assignee.email,
+          assigneeName: task.assignee.name,
+          assignedByName: actor?.name ?? 'Someone',
+        });
+      } catch (err) {
+        this.logger.error(
+          `Failed to enqueue task-assigned notification for task ${task.id}`,
+          err,
+        );
+      }
+    }
+
     return this.toTaskResponse(task);
   }
 
   async updateTask(taskId: string, userId: string, dto: UpdateTaskDto) {
-    await this.getOwnedTaskOrThrow(taskId, userId);
+    const existingTask = await this.getOwnedTaskOrThrow(taskId, userId);
 
     if (dto.assigneeId) {
       await this.assertAssigneeExists(dto.assigneeId);
@@ -248,6 +272,31 @@ export class TasksService {
       return result;
     });
 
+    const assigneeChanged =
+      dto.assigneeId !== undefined &&
+      dto.assigneeId !== null &&
+      dto.assigneeId !== existingTask.assigneeId &&
+      dto.assigneeId !== userId;
+
+    if (assigneeChanged && task.assignee) {
+      try {
+        const actor = await this.usersService.findById(userId);
+        await this.notifications.notifyTaskAssigned({
+          taskId: task.id,
+          taskTitle: task.title,
+          assigneeId: task.assignee.id,
+          assigneeEmail: task.assignee.email,
+          assigneeName: task.assignee.name,
+          assignedByName: actor?.name ?? 'Someone',
+        });
+      } catch (err) {
+        this.logger.error(
+          `Failed to enqueue task-assigned notification for task ${task.id}`,
+          err,
+        );
+      }
+    }
+
     return this.toTaskResponse(task);
   }
 
@@ -289,6 +338,26 @@ export class TasksService {
 
       return result;
     });
+
+    if (updatedTask.assignee && updatedTask.assignee.id !== userId) {
+      try {
+        const actor = await this.usersService.findById(userId);
+        await this.notifications.notifyStatusChanged({
+          taskId: updatedTask.id,
+          taskTitle: updatedTask.title,
+          assigneeEmail: updatedTask.assignee.email,
+          assigneeName: updatedTask.assignee.name,
+          fromStatus: existingTask.status,
+          toStatus: dto.status,
+          changedByName: actor?.name ?? 'Someone',
+        });
+      } catch (err) {
+        this.logger.error(
+          `Failed to enqueue status-changed notification for task ${updatedTask.id}`,
+          err,
+        );
+      }
+    }
 
     return this.toTaskResponse(updatedTask);
   }
