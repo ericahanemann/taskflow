@@ -1,4 +1,4 @@
-import { Processor, WorkerHost } from "@nestjs/bullmq";
+import { Processor, WorkerHost, OnWorkerEvent } from "@nestjs/bullmq";
 import { Logger } from "@nestjs/common";
 import { Job } from "bullmq";
 import { MailerService } from "../mailer/mailer.service";
@@ -74,5 +74,32 @@ export class NotificationsProcessor extends WorkerHost {
     this.logger.log(
       `task.due-soon sent to ${job.data.assigneeEmail} for task ${job.data.taskId}`,
     );
+  }
+
+  /**
+   * Emitted when a job completes successfully.
+   */
+  @OnWorkerEvent("completed")
+  onCompleted(job: Job): void {
+    const duration =
+      job.finishedOn && job.processedOn
+        ? job.finishedOn - job.processedOn
+        : "unknown";
+    this.logger.debug(
+      `Job ${job.id ?? "unknown"} (${job.name}) completed in ${duration}ms`,
+    );
+  }
+
+  /**
+   * Emitted when a job fails after all retry attempts are exhausted.
+   * This is where you'd send alerts to Sentry, PagerDuty, etc.
+   */
+  @OnWorkerEvent("failed")
+  onFailed(job: Job, error: Error): void {
+    this.logger.error(
+      `Job ${job.id ?? "unknown"} (${job.name}) failed after ${job.attemptsMade} attempts`,
+      error.stack,
+    );
+    // TODO: Send to error tracking service (Sentry, etc.)
   }
 }

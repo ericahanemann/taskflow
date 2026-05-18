@@ -41,11 +41,20 @@ export class NotificationsService {
   /**
    * Enqueues a `task.status-changed` job.
    * Called after a task status transition is committed.
+   *
+   * Uses a 5-minute time window for deduplication to prevent spam when
+   * a user changes status multiple times in quick succession.
    */
   async notifyStatusChanged(payload: TaskStatusChangedPayload): Promise<void> {
-    await this.queue.add('task.status-changed', payload, JOB_OPTIONS);
+    const timeWindow = Math.floor(Date.now() / (5 * 60 * 1_000)); // 5-min buckets
+    const jobId = `status-${payload.taskId}-${timeWindow}`;
+
+    await this.queue.add('task.status-changed', payload, {
+      ...JOB_OPTIONS,
+      jobId,
+    });
     this.logger.debug(
-      `Enqueued task.status-changed for task ${payload.taskId} → ${payload.assigneeEmail}`,
+      `Enqueued task.status-changed for task ${payload.taskId} (job ${jobId}) → ${payload.assigneeEmail}`,
     );
   }
 
