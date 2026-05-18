@@ -1,6 +1,10 @@
 import { KanbanBoard } from "@/modules/kanban/components/kanban-board";
 import { CreateTaskDialog } from "@/modules/kanban/components/create-task-dialog";
 
+/**
+ * @page BoardPage
+ * @description Kanban board page with drag-and-drop task management and card creation modal.
+ */
 export default function BoardPage() {
   return (
     <section className="space-y-6">
