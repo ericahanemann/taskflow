@@ -199,11 +199,22 @@ export class TasksService {
           assigneeName: task.assignee.name,
           assignedByName: actor?.name ?? 'Someone',
         });
-      } catch (err) {
-        this.logger.error(
-          `Failed to enqueue task-assigned notification for task ${task.id}`,
-          err,
-        );
+      } catch (err: unknown) {
+        const isRedisError =
+          typeof err === 'object' &&
+          err !== null &&
+          'code' in err &&
+          err.code === 'ECONNREFUSED';
+        if (isRedisError) {
+          this.logger.error(
+            `Redis unavailable — task-assigned notification not queued for task ${task.id}`,
+          );
+        } else {
+          this.logger.error(
+            `Failed to enqueue task-assigned notification for task ${task.id}`,
+            err instanceof Error ? err.stack : err,
+          );
+        }
       }
     }
 
@@ -289,11 +300,22 @@ export class TasksService {
           assigneeName: task.assignee.name,
           assignedByName: actor?.name ?? 'Someone',
         });
-      } catch (err) {
-        this.logger.error(
-          `Failed to enqueue task-assigned notification for task ${task.id}`,
-          err,
-        );
+      } catch (err: unknown) {
+        const isRedisError =
+          typeof err === 'object' &&
+          err !== null &&
+          'code' in err &&
+          err.code === 'ECONNREFUSED';
+        if (isRedisError) {
+          this.logger.error(
+            `Redis unavailable — task-assigned notification not queued for task ${task.id}`,
+          );
+        } else {
+          this.logger.error(
+            `Failed to enqueue task-assigned notification for task ${task.id}`,
+            err instanceof Error ? err.stack : err,
+          );
+        }
       }
     }
 
@@ -351,11 +373,22 @@ export class TasksService {
           toStatus: dto.status,
           changedByName: actor?.name ?? 'Someone',
         });
-      } catch (err) {
-        this.logger.error(
-          `Failed to enqueue status-changed notification for task ${updatedTask.id}`,
-          err,
-        );
+      } catch (err: unknown) {
+        const isRedisError =
+          typeof err === 'object' &&
+          err !== null &&
+          'code' in err &&
+          err.code === 'ECONNREFUSED';
+        if (isRedisError) {
+          this.logger.error(
+            `Redis unavailable — status-changed notification not queued for task ${updatedTask.id}`,
+          );
+        } else {
+          this.logger.error(
+            `Failed to enqueue status-changed notification for task ${updatedTask.id}`,
+            err instanceof Error ? err.stack : err,
+          );
+        }
       }
     }
 

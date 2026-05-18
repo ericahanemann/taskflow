@@ -5,8 +5,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
 /**
- * Runs every hour and enqueues a `task.due-soon` notification for each task
- * whose due date falls within the next 24 hours.
+ * Runs at 9am and 3pm on weekdays and enqueues a `task.due-soon` notification
+ * for each task whose due date falls within the next 24 hours.
  *
  * Deduplication: each job gets the ID `due-soon:{taskId}:{YYYY-MM-DD}`.
  * BullMQ will silently discard a new job whose ID already exists in a
@@ -26,7 +26,7 @@ export class DueDateScheduler {
     private readonly notifications: NotificationsService,
   ) {}
 
-  @Cron('0 * * * *') // every hour on the hour
+  @Cron('0 9,15 * * 1-5') // 9am and 3pm on weekdays
   async checkDueDates(): Promise<void> {
     const now = new Date();
     const in24h = new Date(now.getTime() + 24 * 60 * 60 * 1_000);

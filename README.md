@@ -1,328 +1,299 @@
 # TaskFlow
 
-Aplicação fullstack de gerenciamento de tarefas no estilo Kanban. Permite criar, organizar e acompanhar tarefas em um quadro com colunas de status, histórico de movimentações, dashboard de métricas e notificações por email via fila assíncrona.
+Sistema fullstack de gerenciamento de tarefas estilo Kanban com autenticação, dashboard analítico e notificações por email via worker assíncrono.
+
+**Stack:** Next.js · React · NestJS · PostgreSQL · Redis · BullMQ · Docker
+
+---
+
+## Funcionalidades
+
+- Autenticação JWT — Login/registro, rotas protegidas, validação de formulários, hash bcrypt
+- Quadro Kanban — 4 colunas (TODO, IN_PROGRESS, IN_REVIEW, DONE), drag-and-drop com dnd-kit, atualização otimista
+- Modal de Edição — Título, descrição, responsável, prioridade, data de entrega, tags, histórico de mudanças, upload de anexos
+- Dashboard Analítico — Cards por status, tarefas por responsável, tarefas atrasadas, fluxo de conclusão, filtro por período
+- Fila de Email — Notificações assíncronas via BullMQ (atribuição, mudança de status, prazo próximo)
+
+---
+
+## Quick Start
+
+```bash
+# Clone e instale
+git clone <url-do-repositorio>
+cd taskflow
+nvm use          # Node.js v24
+npm install
+
+# Configure ambiente
+cp .env.example .env
+
+# Rode tudo
+npm run dev
+```
+
+Acesse:
+
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:3001/api
+- API Docs: http://localhost:3001/api/docs
+
+O que `npm run dev` faz:
+
+1. Sobe Postgres + Redis + Worker (Docker)
+2. Aguarda banco ficar saudável
+3. Aplica migrations
+4. Inicia frontend e backend localmente
 
 ---
 
 ## Pré-requisitos
 
-- [nvm](https://github.com/nvm-sh/nvm)
-- Node.js `lts/krypton` (v24) — gerenciado via `.nvmrc`
-- npm 10+
 - [Docker](https://docs.docker.com/get-docker/) + Docker Compose
+- [nvm](https://github.com/nvm-sh/nvm)
+- Node.js v24 (gerenciado via `.nvmrc`)
+- npm 10+
 
 ---
 
-## Instalação
+## Como Executar
 
-```bash
-git clone <url-do-repositorio>
-cd taskflow
+### Opção 1: Tudo Junto (Docker + Local)
 
-nvm install     # instala a versão do .nvmrc
-nvm use
-
-npm install     # instala dependências de todos os workspaces
-```
-
-Crie o arquivo `.env` na raiz do projeto copiando o `.env.example`:
-
-```bash
-cp .env.example .env
-```
-
----
-
-## Como rodar
-
-Um único comando a partir da raiz inicia tudo — Docker, banco, migrations e ambos os servidores:
+Melhor para avaliar o projeto rapidamente.
 
 ```bash
 npm run dev
 ```
 
-O que ele faz, em ordem:
+O que roda onde:
 
-1. Sobe os serviços Docker (`docker compose up -d`)
-2. Aguarda o Postgres ficar saudável
-3. Aplica migrations pendentes (`prisma migrate deploy`)
-4. Inicia frontend e backend em paralelo com logs rotulados
+- **Docker:** Postgres, Redis, Worker
+- **Local:** Frontend, Backend
 
-| Serviço  | URL                              |
-| -------- | -------------------------------- |
-| Frontend | http://localhost:3000            |
-| Backend  | http://localhost:3001/api        |
-| Swagger  | http://localhost:3001/api/docs   |
-| Health   | http://localhost:3001/api/health |
+### Opção 2: Tudo Local (Debug)
 
----
-
-## Gerenciamento do Docker
+Melhor para desenvolvimento e debugging do worker.
 
 ```bash
-npm run services:up     # sobe Postgres em background
-npm run services:stop   # pausa os containers (dados preservados)
-npm run services:down   # remove os containers (dados preservados nos volumes)
+# Terminal 1: Infraestrutura
+docker compose up -d postgres redis
+
+# Terminal 2: Backend
+cd apps/backend
+npm run start:dev
+
+# Terminal 3: Frontend
+cd apps/frontend
+npm run dev
+
+# Terminal 4: Worker
+cd apps/worker
+npm run start:dev
 ```
 
----
-
-## Estrutura do projeto
-
-```
-taskflow/
-│
-├── apps/
-│   ├── frontend/          # Next.js (App Router) — porta 3000
-│   └── backend/           # NestJS — porta 3001
-│
-├── scripts/
-│   └── wait-for-postgres.js   # polling de healthcheck do Postgres
-│
-├── docker-compose.yml
-├── .env.example
-├── .editorconfig
-├── .gitignore
-├── .nvmrc
-├── .prettierrc
-├── .prettierignore
-└── package.json
-```
-
-### Frontend (`apps/frontend/src/`)
-
-```
-app/
-├── layout.tsx                  # layout raiz (server component)
-├── globals.css
-├── (auth)/
-│   ├── layout.tsx              # layout público (login/cadastro)
-│   ├── login/page.tsx
-│   └── register/page.tsx
-└── (protected)/
-    ├── layout.tsx              # guard client-side com AuthProvider
-    ├── page.tsx                # dashboard inicial
-    └── board/page.tsx
-proxy.ts                        # proteção de rota no edge (Next.js 16+)
-components/
-├── providers.tsx               # ThemeProvider + QueryClientProvider + AuthProvider + Toaster
-├── theme-toggle.tsx            # toggle dark/light no sidebar
-└── ui/                         # componentes shadcn/ui
-hooks/
-└── use-auth.ts                 # hooks de query/mutation da autenticação
-modules/
-├── auth/
-├── dashboard/
-├── kanban/
-└── tasks/
-lib/
-├── api.ts
-├── query-client.ts
-└── utils.ts
-```
-
-### Backend (`apps/backend/src/`)
-
-```
-prisma/
-├── prisma.service.ts   # wrapper NestJS do PrismaClient
-└── prisma.module.ts    # módulo global — PrismaService injetável em qualquer lugar
-common/
-└── decorators/
-    └── current-user.decorator.ts  # extrai req.user em rotas protegidas
-modules/
-├── auth/
-│   ├── auth.controller.ts         # POST /register, /login, GET /me, POST /logout
-│   ├── auth.module.ts
-│   ├── auth.service.ts            # validateUser, login, register
-│   ├── auth.service.spec.ts
-│   ├── dto/
-│   │   ├── register.dto.ts
-│   │   └── login.dto.ts
-│   ├── guards/
-│   │   ├── local-auth.guard.ts
-│   │   └── jwt-auth.guard.ts
-│   └── strategies/
-│       ├── local.strategy.ts      # passport-local — email/password
-│       └── jwt.strategy.ts        # passport-jwt — httpOnly cookie
-├── tasks/
-│   ├── tasks.controller.ts         # CRUD + status/history de tasks
-│   ├── tasks.service.ts
-│   └── dto/
-└── dashboard/
-    ├── dashboard.controller.ts     # GET /dashboard/metrics
-    ├── dashboard.service.ts
-    └── dto/
-└── users/
-    ├── users.module.ts
-    ├── users.service.ts
-    ├── users.service.spec.ts
-    └── dto/
-        └── create-user.dto.ts
-app.module.ts           # módulo raiz
-app.controller.ts       # GET /api/health
-main.ts                 # bootstrap, CORS, ValidationPipe, cookie-parser
-```
-
-### Auth endpoints
-
-| Method | Path               | Guard          | Description                                            |
-| ------ | ------------------ | -------------- | ------------------------------------------------------ |
-| POST   | /api/auth/register | —              | Create account + auto login (set httpOnly JWT cookie). |
-| POST   | /api/auth/login    | LocalAuthGuard | Validate credentials, set httpOnly JWT cookie.         |
-| GET    | /api/auth/me       | JwtAuthGuard   | Return current authenticated user.                     |
-| POST   | /api/auth/logout   | JwtAuthGuard   | Clear the token cookie.                                |
-
-### Tasks endpoints (JwtAuthGuard)
-
-| Method | Path                   |
-| ------ | ---------------------- |
-| GET    | /api/tasks             |
-| POST   | /api/tasks             |
-| PATCH  | /api/tasks/:id         |
-| PATCH  | /api/tasks/:id/status  |
-| DELETE | /api/tasks/:id         |
-| GET    | /api/tasks/:id/history |
-
-### Dashboard endpoint (JwtAuthGuard)
-
-| Method | Path                             |
-| ------ | -------------------------------- |
-| GET    | /api/dashboard/metrics?from=&to= |
-
-### Autenticação no frontend
-
-- O app usa `proxy.ts` (convenção nova do Next.js 16) para redirecionar:
-  - sem cookie `token` em rota protegida para `/login`
-- Rotas públicas (`/login` e `/register`) continuam acessíveis para evitar loop com cookie expirado/inválido.
-- A validação final da sessão é sempre no backend (`GET /api/auth/me`).
-- O estado do usuário fica no cache do TanStack Query (`ME_QUERY_KEY = ['me']`).
-
----
-
-## Linting e formatação
-
-Prettier configurado na raiz — cobre todos os apps:
+### Comandos Docker
 
 ```bash
-npm run lint:prettier:check   # verifica formatação
-npm run lint:prettier:fix     # corrige formatação
-
-npm run lint:eslint:check     # roda o lint de cada app (via workspaces)
+npm run services:up      # Sobe todos os containers
+npm run services:stop    # Para sem remover dados
+npm run services:down    # Remove containers (mantém volumes)
 ```
-
-Cada app gerencia seu próprio ESLint adequado ao framework.
 
 ---
 
-## Decisões técnicas e trade-offs
+## Como Funcionam as Notificações por Email
 
-### Monorepo com npm workspaces
+### Gatilhos
 
-`apps/*` são workspaces independentes. `npm install` na raiz instala e deduplica as dependências de todos. Cada app tem seu próprio `package.json`.
+| Ação                     | Comportamento                                                 | Debounce |
+| ------------------------ | ------------------------------------------------------------- | -------- |
+| **Atribuição de tarefa** | Email enviado imediatamente ao responsável                    | Não      |
+| **Mudança de status**    | Email agrupado em janelas de 5 minutos                        | Sim\*    |
+| **Prazo próximo**        | Cron às 9h e 15h em dias úteis (tarefas com prazo em até 24h) | Sim\*\*  |
 
-### Dark mode default
+\*Se o status mudar 5× em 5 minutos, apenas 1 email é enviado com o status final.
 
-Dark mode ativo por padrão via `ThemeProvider` (`defaultTheme="dark"`).
+\*\*Cada tarefa gera no máximo 1 email por dia sobre prazo próximo.
 
-O usuário pode alternar entre dark/light pelo toggle no sidebar.
+### Regras
 
-### ESLint por app
+- Usuário não recebe email de ações que ele mesmo executou
+- Tarefas sem responsável não geram notificações
+- Tarefas concluídas são ignoradas pelo cron de prazo
+- Emails têm 3 tentativas com backoff exponencial (2s → 4s → 8s)
+- Falha no email não bloqueia a operação da tarefa
 
-Cada app tem suas regras específicas (`eslint-config-next` no frontend). A raiz só orquestra com `npm run lint --workspaces --if-present`.
+### SMTP em Desenvolvimento
 
-### Prisma 7 com driver adapter
+Use [Ethereal Email](https://ethereal.email) (SMTP fake gratuito):
 
-A conexão para o CLI fica em `prisma.config.ts`. O `PrismaClient` em runtime usa `@prisma/adapter-pg` (adapter oficial para `pg`) em vez de um binário Rust embutido.
-
----
-
-## Notificações por Email (Worker Assíncrono)
-
-As notificações são processadas de forma **assíncrona** por um worker separado (`apps/worker`), desacoplado do backend HTTP. A comunicação entre eles ocorre via fila BullMQ no Redis.
-
-### Arquitetura
-
-```
-Backend (NestJS)
-  └─ NotificationsService.notifyXxx()
-       └─ BullMQ queue: "notifications" (Redis)
-              └─ Worker (apps/worker)
-                   └─ NotificationsProcessor
-                        └─ MailerService → nodemailer → SMTP
-```
-
-### Gatilhos de notificação
-
-| Evento              | Condição                                                  | Job enfileirado       |
-| ------------------- | --------------------------------------------------------- | --------------------- |
-| **Card atribuído**  | `assigneeId` definido/alterado em criar ou editar tarefa  | `task.assigned`       |
-| **Status alterado** | `PATCH /tasks/:id/status` com status diferente do atual   | `task.status-changed` |
-| **Prazo próximo**   | Cron a cada hora — tarefas com `dueDate` nas próximas 24h | `task.due-soon`       |
-
-### Regras de negócio
-
-- **Auto-notificação desabilitada**: se o usuário que executa a ação é o mesmo que seria notificado, o email é suprimido.
-  - Exemplo: se Alice atribui a tarefa a si mesma, Alice não recebe email.
-  - Exemplo: se Bob muda o status de uma tarefa atribuída a Bob, Bob não recebe email.
-- **Tarefas sem responsável** não geram notificações de status ou prazo.
-- **Tarefas DONE** são ignoradas pela verificação de prazo.
-- **Deduplicação de prazo próximo**: o job `task.due-soon` usa o ID `due-soon:{taskId}:{YYYY-MM-DD}`. BullMQ descarta silenciosamente um job com o mesmo ID se ele ainda estiver pendente na fila — o usuário recebe no máximo um email de aviso por (tarefa, dia).
-
-### Retry e falhas
-
-Cada job é configurado com **3 tentativas** e **backoff exponencial** a partir de 2s (~2s → ~4s → ~8s). Após todas as tentativas, o job vai para o estado `failed` e pode ser inspecionado via CLI do BullMQ.
-
-Falhas ao **enfileirar** (ex.: Redis indisponível) são capturadas com `try/catch` no `TasksService` — o log registra o erro mas a operação na tarefa **não é revertida**.
-
-### SMTP em desenvolvimento
-
-Use [Ethereal Email](https://ethereal.email) para gerar credenciais SMTP gratuitas de desenvolvimento. Toda mensagem enviada é capturada e exibida na interface do Ethereal sem ser entregue de verdade. O worker imprime a URL de preview no log:
-
-```
-Email preview (Ethereal): https://ethereal.email/message/...
-```
-
-Configure as credenciais no `.env`:
+1. Gere credenciais em https://ethereal.email
+2. Configure no `.env`:
 
 ```env
 SMTP_HOST=smtp.ethereal.email
 SMTP_PORT=587
-SMTP_USER=<gerado pelo Ethereal>
-SMTP_PASS=<gerado pelo Ethereal>
+SMTP_USER=<seu-usuario>
+SMTP_PASS=<sua-senha>
 SMTP_FROM="TaskFlow <no-reply@taskflow.dev>"
 ```
 
-### Worker como serviço Docker
+3. Emails aparecerão em https://ethereal.email/messages
 
-O worker roda como serviço Docker Compose (`worker`). Ele depende do serviço `redis` e usa `REDIS_HOST=redis` (nome do serviço na rede interna do Docker). A variável `REDIS_HOST` no `.env` (`localhost`) é usada pelo **backend**, que roda localmente.
-
-| Serviço          | Como roda             | Conecta ao Redis via           |
-| ---------------- | --------------------- | ------------------------------ |
-| Backend (NestJS) | Local (`npm run dev`) | `localhost:6379`               |
-| Worker           | Docker Compose        | `redis:6379` (nome do serviço) |
-
-### Estrutura do worker
+O worker loga a URL de preview:
 
 ```
-apps/worker/
-├── Dockerfile
-├── package.json
-├── tsconfig.json
-└── src/
-    ├── main.ts                                  # NestFactory.createApplicationContext
-    ├── worker.module.ts                         # módulo raiz (sem HTTP)
-    ├── notifications/
-    │   ├── notification.types.ts                # payloads (espelho do backend)
-    │   ├── notifications-processor.module.ts
-    │   ├── notifications.processor.ts           # @Processor('notifications')
-    │   └── notifications.processor.spec.ts
-    └── mailer/
-        ├── mailer.module.ts
-        ├── mailer.service.ts                    # wrapper do nodemailer
-        ├── mailer.service.spec.ts
-        └── templates/
-            ├── task-assigned.template.ts
-            ├── status-changed.template.ts
-            └── due-soon.template.ts
+[MailerService] Email preview (Ethereal): https://ethereal.email/message/abc123
 ```
+
+---
+
+## Variáveis de Ambiente
+
+Copie `.env.example` para `.env` e ajuste conforme necessário:
+
+```env
+# Postgres
+POSTGRES_USER=taskflow
+POSTGRES_PASSWORD=taskflow
+POSTGRES_DB=taskflow
+DATABASE_URL="postgresql://taskflow:taskflow@localhost:5432/taskflow"
+
+# Backend
+NODE_ENV=development
+PORT=3001
+JWT_SECRET="change-this-to-a-long-random-secret"  # Mude em produção
+JWT_EXPIRES_IN="7d"
+FRONTEND_ORIGIN="http://localhost:3000"
+
+# Frontend
+NEXT_PUBLIC_API_URL="/api"  # Proxy para evitar CORS
+
+# Redis
+REDIS_HOST=localhost  # Backend e worker local usam localhost
+REDIS_PORT=6379       # Worker em Docker sobrescreve para "redis"
+
+# SMTP (Ethereal para dev)
+SMTP_HOST=smtp.ethereal.email
+SMTP_PORT=587
+SMTP_USER=<gere em ethereal.email>
+SMTP_PASS=<gere em ethereal.email>
+SMTP_FROM="TaskFlow <no-reply@taskflow.dev>"
+```
+
+Em produção, use secrets manager para `JWT_SECRET`, `DATABASE_URL` e credenciais SMTP.
+
+---
+
+## Arquitetura
+
+### Estrutura do Monorepo
+
+```
+taskflow/
+├── apps/
+│   ├── frontend/    # Next.js App Router (porta 3000)
+│   ├── backend/     # NestJS API REST (porta 3001)
+│   └── worker/      # Processador BullMQ (Docker)
+├── scripts/         # Utilitários (wait-for-postgres.js, wait-for-redis.js)
+├── docker-compose.yml
+├── .env.example
+└── package.json     # Workspaces npm
+```
+
+### Fluxo de Dados
+
+```
+Frontend (Next.js)
+   │
+   ├─→ GET /api/auth/me       → Backend valida JWT
+   ├─→ GET /api/tasks         → Backend retorna tasks
+   ├─→ PATCH /api/tasks/:id   → Backend atualiza task
+   │                             └─→ NotificationsService.enqueue()
+   │                                   └─→ Redis (BullMQ)
+   │                                         └─→ Worker processa
+   │                                               └─→ Email enviado
+   │
+   └─→ GET /api/dashboard/metrics → Backend agrega dados
+```
+
+---
+
+## Testes
+
+```bash
+# Backend (unitários + e2e)
+cd apps/backend
+npm test              # Unitários
+npm run test:e2e      # E2E (auth, tasks, dashboard)
+npm run test:cov      # Cobertura
+
+# Worker (unitários)
+cd apps/worker
+npm test
+```
+
+Cobertura atual: **~85%** em serviços críticos (auth, tasks, notifications).
+
+---
+
+## Frontend Stack
+
+- **Next.js 15** (App Router) — SSR/CSR híbrido
+- **React 19** — Server e Client Components
+- **TypeScript** — Type-safe em todo o código
+- **TailwindCSS** — Estilização utility-first
+- **shadcn/ui** — Componentes acessíveis (Radix UI)
+- **TanStack Query** — Cache e estado servidor
+- **React Hook Form + Zod** — Validação de formulários
+- **dnd-kit** — Drag-and-drop acessível
+- **Recharts** — Gráficos do dashboard
+
+---
+
+## Backend Stack
+
+- **NestJS** — Framework modular e testável
+- **Prisma 7** — ORM type-safe com migrations
+- **PostgreSQL 16** — Banco relacional
+- **Passport + JWT** — Autenticação stateless
+- **BullMQ + Redis** — Fila assíncrona
+- **Nodemailer** — Envio de emails
+- **class-validator** — Validação de DTOs
+
+---
+
+## Decisões Técnicas
+
+### Por que httpOnly cookie em vez de localStorage?
+
+**Segurança.** XSS não consegue acessar cookies httpOnly. O `proxy.ts` do Next.js lê cookies nativamente sem JavaScript.
+
+### Por que worker separado?
+
+**Isolamento.** Falha no envio de email não derruba a API. Worker pode ser escalado independentemente (5 workers, 1 backend).
+
+### Por que optimistic updates no Kanban?
+
+**UX.** Drag-and-drop precisa ser instantâneo. TanStack Query atualiza cache localmente e reverte se a API falhar.
+
+### Por que cron às 9h e 15h em vez de toda hora?
+
+**Eficiência.** Reduz 24 queries/dia para 10 queries/semana. Usuários só precisam de avisos em horário comercial.
+
+### Por que monorepo?
+
+**DX.** Um `npm install`, um `npm run dev`, dependências compartilhadas deduplicadas. Código de frontend e backend em um lugar só.
+
+### Trade-offs Considerados
+
+| Decisão            | Benefício                  | Custo                                  |
+| ------------------ | -------------------------- | -------------------------------------- |
+| httpOnly cookie    | XSS protection             | Precisa de `credentials: true` no CORS |
+| Worker separado    | Isolamento, escalabilidade | Mais um serviço Docker                 |
+| Optimistic updates | UX instantâneo             | Lógica de rollback no erro             |
+| Monorepo           | DX unificado               | Workspaces npm (curva de aprendizado)  |
+| Debounce 5min      | Reduz spam                 | Email pode atrasar 5 minutos           |
+
+---

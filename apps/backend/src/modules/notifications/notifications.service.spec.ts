@@ -93,6 +93,33 @@ describe('NotificationsService', () => {
         expect.objectContaining(RETRY_OPTIONS),
       );
     });
+
+    it('uses a 5-minute time window for deduplication', async () => {
+      mockQueue.add.mockResolvedValue({ id: 'job-2' });
+
+      await service.notifyStatusChanged(payload);
+
+      const [, , opts] = mockQueue.add.mock.calls[0] as [
+        string,
+        TaskStatusChangedPayload,
+        { jobId: string },
+      ];
+      expect(opts.jobId).toMatch(/^status-task-1-\d+$/);
+    });
+
+    it('produces the same job ID for calls within the same 5-minute window', async () => {
+      mockQueue.add.mockResolvedValue({ id: 'job-2' });
+
+      // Call twice within the same time window
+      await service.notifyStatusChanged(payload);
+      await service.notifyStatusChanged(payload);
+
+      const addCalls = mockQueue.add.mock.calls as Array<
+        [string, TaskStatusChangedPayload, { jobId: string }]
+      >;
+      const ids = addCalls.map(([, , options]) => options.jobId);
+      expect(ids[0]).toBe(ids[1]);
+    });
   });
 
   describe('notifyDueSoon', () => {
