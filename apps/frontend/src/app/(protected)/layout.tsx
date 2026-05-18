@@ -19,7 +19,7 @@ const NAV_ITEMS = [
   },
   {
     href: "/board",
-    label: "Board",
+    label: "Quadro",
     icon: KanbanSquare,
   },
 ] as const;

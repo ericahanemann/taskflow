@@ -64,7 +64,7 @@ function TaskCardContent({
       <div className="flex items-center justify-between gap-3 px-4">
         <div className="space-y-0.5">
           <p className="text-xs text-muted-foreground">
-            Responsavel: {task.assignee}
+            Responsavel: {task.assigneeName ?? "Sem responsavel"}
           </p>
           <p className="text-xs text-muted-foreground">Prazo: {dueDateLabel}</p>
         </div>

@@ -5,6 +5,8 @@ import {
   tasksService,
   type CreateTaskDto,
   type ListTasksParams,
+  type ListTasksResponse,
+  type TaskAttachment,
   type UpdateTaskDto,
   type UpdateTaskStatusDto,
 } from "./tasks.service";
@@ -19,10 +21,22 @@ export function useTasks(params?: ListTasksParams) {
   });
 }
 
-export function useTaskHistory(taskId: string, enabled = true) {
+export function useTaskHistory(
+  taskId: string,
+  params?: { page?: number; limit?: number },
+  enabled = true,
+) {
   return useQuery({
-    queryKey: ["task-history", taskId],
-    queryFn: () => tasksService.getHistory(taskId),
+    queryKey: ["task-history", taskId, params],
+    queryFn: () => tasksService.getHistory(taskId, params),
+    enabled,
+  });
+}
+
+export function useTaskAttachments(taskId: string, enabled = true) {
+  return useQuery({
+    queryKey: ["task-attachments", taskId],
+    queryFn: () => tasksService.listAttachments(taskId),
     enabled,
   });
 }
@@ -67,10 +81,36 @@ export function useUpdateTaskStatus() {
   return useMutation({
     mutationFn: ({ id, dto }: { id: string; dto: UpdateTaskStatusDto }) =>
       tasksService.updateStatus(id, dto),
+    onMutate: async ({ id, dto }) => {
+      const previousCaches = queryClient.getQueriesData<ListTasksResponse>({
+        queryKey: TASKS_QUERY_KEY,
+      });
+
+      for (const [queryKey, cache] of previousCaches) {
+        if (!cache) {
+          continue;
+        }
+
+        queryClient.setQueryData<ListTasksResponse>(queryKey, {
+          ...cache,
+          data: cache.data.map((task) =>
+            task.id === id ? { ...task, status: dto.status } : task,
+          ),
+        });
+      }
+
+      return { previousCaches };
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
     },
-    onError: (error: AxiosError<{ message?: string }>) => {
+    onError: (error: AxiosError<{ message?: string }>, _variables, context) => {
+      if (context?.previousCaches) {
+        for (const [queryKey, cache] of context.previousCaches) {
+          queryClient.setQueryData(queryKey, cache);
+        }
+      }
+
       const message = error.response?.data?.message ?? "Erro ao mover tarefa";
       toast.error(message);
     },
@@ -89,6 +129,73 @@ export function useDeleteTask() {
     onError: (error: AxiosError<{ message?: string }>) => {
       const message = error.response?.data?.message ?? "Erro ao excluir tarefa";
       toast.error(message);
+    },
+  });
+}
+
+export function useUploadTaskAttachment(taskId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      file,
+      onUploadProgress,
+    }: {
+      file: File;
+      onUploadProgress?: (progress: number) => void;
+    }) =>
+      tasksService.uploadAttachment(taskId, file, {
+        onUploadProgress: (event) => {
+          const total = event.total ?? file.size;
+          const loaded = event.loaded ?? 0;
+          const progress = Math.min(100, Math.round((loaded / total) * 100));
+          onUploadProgress?.(progress);
+        },
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["task-attachments", taskId],
+      });
+      toast.success("Anexo enviado");
+    },
+    onError: (error: AxiosError<{ message?: string }>) => {
+      const message = error.response?.data?.message ?? "Erro ao enviar anexo";
+      toast.error(message);
+    },
+  });
+}
+
+export function useDeleteTaskAttachment(taskId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ attachmentId }: { attachmentId: string }) => {
+      await tasksService.deleteAttachment(taskId, attachmentId);
+      return attachmentId;
+    },
+    onMutate: async ({ attachmentId }) => {
+      const queryKey = ["task-attachments", taskId] as const;
+      const previous = queryClient.getQueryData<TaskAttachment[]>(queryKey);
+
+      queryClient.setQueryData<TaskAttachment[]>(queryKey, (current) =>
+        (current ?? []).filter((item) => item.id !== attachmentId),
+      );
+
+      return { previous };
+    },
+    onError: (error: AxiosError<{ message?: string }>, _variables, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(
+          ["task-attachments", taskId],
+          context.previous,
+        );
+      }
+
+      const message = error.response?.data?.message ?? "Erro ao excluir anexo";
+      toast.error(message);
+    },
+    onSuccess: () => {
+      toast.success("Anexo removido");
     },
   });
 }

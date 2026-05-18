@@ -19,14 +19,16 @@ export interface Task {
     name: string;
     email: string;
   } | null;
+  tags: string[];
 }
 
-// frontend display type (backward compatible)
+// frontend display type used by board and dialogs
 export interface TaskItem {
   id: string;
   title: string;
   description: string;
-  assignee: string;
+  assigneeId: string | null;
+  assigneeName: string | null;
   priority: TaskPriority;
   dueDate: string | null;
   tags: string[];
@@ -39,10 +41,11 @@ export function taskToTaskItem(task: Task): TaskItem {
     id: task.id,
     title: task.title,
     description: task.description ?? "",
-    assignee: task.assignee?.name ?? "Sem responsavel",
+    assigneeId: task.assigneeId,
+    assigneeName: task.assignee?.name ?? null,
     priority: task.priority,
     dueDate: task.dueDate,
-    tags: [], // Tags will be added later if needed
+    tags: task.tags ?? [],
     status: task.status,
   };
 }
