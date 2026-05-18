@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -24,8 +23,6 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import {
   PRIORITY_LABELS,
-  STATUS_LABELS,
-  STATUS_ORDER,
   type TaskPriority,
   type TaskStatus,
 } from "@/modules/kanban/types";
@@ -35,18 +32,29 @@ const PRIORITY_ORDER: TaskPriority[] = ["LOW", "MEDIUM", "HIGH"];
 const DEFAULT_PRIORITY: TaskPriority = "MEDIUM";
 const DEFAULT_STATUS: TaskStatus = "TODO";
 
-export function CreateTaskDialog() {
+interface CreateTaskDialogProps {
+  defaultStatus?: TaskStatus;
+  trigger?: React.ReactNode;
+}
+
+/**
+ * @component CreateTaskDialog
+ * @description Modal de criacao de card com status fixo da coluna de origem e validacao basica de formulario.
+ */
+export function CreateTaskDialog({
+  defaultStatus,
+  trigger,
+}: CreateTaskDialogProps = {}) {
   const createTaskMutation = useCreateTask();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [status, setStatus] = useState<TaskStatus>(DEFAULT_STATUS);
   const [priority, setPriority] = useState<TaskPriority>(DEFAULT_PRIORITY);
+  const fixedStatus = defaultStatus ?? DEFAULT_STATUS;
 
   function resetForm() {
     setTitle("");
     setDescription("");
-    setStatus(DEFAULT_STATUS);
     setPriority(DEFAULT_PRIORITY);
   }
 
@@ -70,7 +78,7 @@ export function CreateTaskDialog() {
       {
         title: normalizedTitle,
         description: description.trim() || undefined,
-        status,
+        status: fixedStatus,
         priority,
       },
       {
@@ -85,18 +93,17 @@ export function CreateTaskDialog() {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button type="button" className="gap-2">
-          <Plus className="size-4" />
-          Novo card
-        </Button>
+        {trigger ?? (
+          <Button type="button" className="gap-2">
+            <Plus className="size-4" />
+            Novo card
+          </Button>
+        )}
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>Novo card</DialogTitle>
-          <DialogDescription>
-            Crie uma nova tarefa e adicione direto no board.
-          </DialogDescription>
+          <DialogTitle className="text-xl">Novo card</DialogTitle>
         </DialogHeader>
 
         <form
@@ -128,48 +135,27 @@ export function CreateTaskDialog() {
             />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label>Status inicial</Label>
-              <Select
-                value={status}
-                onValueChange={(value) => setStatus(value as TaskStatus)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {STATUS_ORDER.map((statusValue) => (
-                    <SelectItem key={statusValue} value={statusValue}>
-                      {STATUS_LABELS[statusValue]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="grid gap-2">
-              <Label>Prioridade</Label>
-              <Select
-                value={priority}
-                onValueChange={(value) => setPriority(value as TaskPriority)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {PRIORITY_ORDER.map((priorityValue) => (
-                    <SelectItem key={priorityValue} value={priorityValue}>
-                      {PRIORITY_LABELS[priorityValue]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+          <div className="grid gap-2">
+            <Label>Prioridade</Label>
+            <Select
+              value={priority}
+              onValueChange={(value) => setPriority(value as TaskPriority)}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PRIORITY_ORDER.map((priorityValue) => (
+                  <SelectItem key={priorityValue} value={priorityValue}>
+                    {PRIORITY_LABELS[priorityValue]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </form>
 
-        <DialogFooter>
+        <DialogFooter className="justify-between">
           <Button
             type="button"
             variant="outline"

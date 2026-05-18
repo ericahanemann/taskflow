@@ -30,6 +30,7 @@ export function useTaskHistory(
     queryKey: ["task-history", taskId, params],
     queryFn: () => tasksService.getHistory(taskId, params),
     enabled,
+    staleTime: 0, // Always refetch to show latest history
   });
 }
 
@@ -63,8 +64,11 @@ export function useUpdateTask() {
   return useMutation({
     mutationFn: ({ id, dto }: { id: string; dto: UpdateTaskDto }) =>
       tasksService.update(id, dto),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
+      void queryClient.invalidateQueries({
+        queryKey: ["task-history", variables.id],
+      });
       toast.success("Tarefa atualizada");
     },
     onError: (error: AxiosError<{ message?: string }>) => {
@@ -101,8 +105,11 @@ export function useUpdateTaskStatus() {
 
       return { previousCaches };
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
+      void queryClient.invalidateQueries({
+        queryKey: ["task-history", variables.id],
+      });
     },
     onError: (error: AxiosError<{ message?: string }>, _variables, context) => {
       if (context?.previousCaches) {

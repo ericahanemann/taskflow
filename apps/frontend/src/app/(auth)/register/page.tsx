@@ -1,8 +1,8 @@
 import { RegisterForm } from "@/modules/auth/components/register-form";
 
 /**
- * @component RegisterPage
- * @description Route-level wrapper that renders the register form module.
+ * @page RegisterPage
+ * @description Public registration page rendering the account creation form.
  */
 export default function RegisterPage() {
   return <RegisterForm />;

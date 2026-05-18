@@ -2,10 +2,9 @@
 
 import { useCurrentUser } from "@/modules/auth/auth-provider";
 import { useLogout } from "@/hooks/use-auth";
+import { AppSidebar } from "@/components/app-sidebar";
+import { LoadingScreen } from "@/components/loading-screen";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -32,6 +31,10 @@ function isActivePath(pathname: string, href: string) {
   return pathname.startsWith(href);
 }
 
+/**
+ * @component ProtectedLayout
+ * @description Layout wrapper for authenticated routes. Validates session, redirects unauthenticated users, and renders sidebar + main content.
+ */
 export default function ProtectedLayout({
   children,
 }: {
@@ -51,72 +54,26 @@ export default function ProtectedLayout({
   }, [user, isLoading, router]);
 
   if (isLoading || user === undefined) {
-    return (
-      <div className="flex min-h-screen items-center justify-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="size-5 animate-spin" />
-        Verificando sessao...
-      </div>
-    );
+    return <LoadingScreen message="Verificando sessao..." />;
   }
 
   if (!user) {
-    return (
-      <div className="flex min-h-screen items-center justify-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" />
-        Redirecionando para o login...
-      </div>
-    );
+    return <LoadingScreen message="Redirecionando para o login..." />;
   }
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      <div className="flex min-h-screen">
-        <aside className="hidden w-64 shrink-0 border-r bg-background p-4 md:flex md:flex-col">
+    <div className="flex h-screen overflow-hidden bg-muted/30">
+      <AppSidebar user={user} />
+
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <header className="border-b bg-background/80 px-4 py-3 backdrop-blur md:hidden">
           <div className="flex items-center justify-between gap-2">
-            <p className="logo-font text-lg">TaskFlow</p>
-            <ThemeToggle />
-          </div>
-
-          <Separator className="my-4" />
-
-          <nav className="space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = isActivePath(pathname, item.href);
-
-              return (
-                <Button
-                  key={item.href}
-                  asChild
-                  variant={active ? "secondary" : "ghost"}
-                  className={cn(
-                    "w-full justify-start",
-                    active && "font-semibold",
-                  )}
-                >
-                  <Link href={item.href}>
-                    <Icon className="size-4" />
-                    {item.label}
-                  </Link>
-                </Button>
-              );
-            })}
-          </nav>
-
-          <div className="mt-auto space-y-3">
-            <Separator />
-
-            <div className="rounded-lg border bg-muted/50 p-3">
-              <p className="text-sm font-medium">{user.name}</p>
-              <p className="truncate text-xs text-muted-foreground">
-                {user.email}
-              </p>
-            </div>
-
+            <p className="logo-font text-base">TaskFlow</p>
             <Button
               type="button"
-              variant="outline"
-              className="w-full justify-start"
+              variant="destructive"
+              size="sm"
+              className="border-destructive"
               onClick={() => logoutMutation.mutate()}
               disabled={logoutMutation.isPending}
             >
@@ -128,53 +85,33 @@ export default function ProtectedLayout({
               Sair
             </Button>
           </div>
-        </aside>
 
-        <div className="flex min-h-screen flex-1 flex-col">
-          <header className="border-b bg-background/80 px-4 py-3 backdrop-blur md:hidden">
-            <div className="flex items-center justify-between gap-2">
-              <p className="logo-font text-base">TaskFlow</p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => logoutMutation.mutate()}
-                disabled={logoutMutation.isPending}
-              >
-                {logoutMutation.isPending ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <LogOut className="size-4" />
-                )}
-                Sair
-              </Button>
-            </div>
+          <nav className="mt-3 flex gap-2">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = isActivePath(pathname, item.href);
 
-            <nav className="mt-3 flex gap-2">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = isActivePath(pathname, item.href);
+              return (
+                <Button
+                  key={item.href}
+                  asChild
+                  variant={active ? "secondary" : "ghost"}
+                  size="sm"
+                  className="justify-start"
+                >
+                  <Link href={item.href}>
+                    <Icon className="size-4" />
+                    {item.label}
+                  </Link>
+                </Button>
+              );
+            })}
+          </nav>
+        </header>
 
-                return (
-                  <Button
-                    key={item.href}
-                    asChild
-                    variant={active ? "secondary" : "ghost"}
-                    size="sm"
-                    className="justify-start"
-                  >
-                    <Link href={item.href}>
-                      <Icon className="size-4" />
-                      {item.label}
-                    </Link>
-                  </Button>
-                );
-              })}
-            </nav>
-          </header>
-
-          <main className="flex-1 p-4 md:p-6 lg:p-8">{children}</main>
-        </div>
+        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+          {children}
+        </main>
       </div>
     </div>
   );
