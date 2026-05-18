@@ -48,7 +48,7 @@ export function RegisterForm() {
   return (
     <div className="flex flex-col gap-6">
       <div className="text-center">
-        <h1 className="neon-title mb-1 text-2xl font-bold">crie a sua conta</h1>
+        <h1 className="neon-title mb-1 text-2xl font-bold">Crie a sua conta</h1>
         <p className="text-muted-foreground mb-2">
           Crie sua conta para começar a usar o TaskFlow
         </p>
