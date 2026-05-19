@@ -1,6 +1,6 @@
 "use client";
 
-import { Label, Pie, PieChart } from "recharts";
+import { Label, Pie, PieChart, Cell } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChartConfig,
@@ -12,10 +12,10 @@ import { STATUS_LABELS, type TaskStatus } from "@/modules/kanban/types";
 import { CardByStatus } from "@/modules/dashboard/dashboard.service";
 
 const STATUS_COLORS: Record<TaskStatus, string> = {
-  TODO: "hsl(var(--chart-1))",
-  IN_PROGRESS: "hsl(var(--chart-2))",
-  IN_REVIEW: "hsl(var(--chart-3))",
-  DONE: "hsl(var(--chart-4))",
+  TODO: "hsl(263 70% 90%)", // violet-200
+  IN_PROGRESS: "hsl(262 70% 70%)", // violet-400
+  IN_REVIEW: "hsl(262 70% 55%)", // violet-600
+  DONE: "hsl(263 70% 35%)", // violet-800
 };
 
 interface StatusPieChartProps {
@@ -51,7 +51,7 @@ export function StatusPieChart({ data }: StatusPieChartProps) {
       <CardContent className="flex-1 pb-0">
         <ChartContainer
           config={chartConfig}
-          className="mx-auto aspect-square max-h-75"
+          className="mx-auto max-h-[300px] min-h-[200px] w-full aspect-square [&>div]:!aspect-square"
         >
           <PieChart>
             <ChartTooltip
@@ -65,6 +65,9 @@ export function StatusPieChart({ data }: StatusPieChartProps) {
               innerRadius={60}
               strokeWidth={5}
             >
+              {chartData.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={entry.fill} />
+              ))}
               <Label
                 content={({ viewBox }) => {
                   if (viewBox && "cx" in viewBox && "cy" in viewBox) {

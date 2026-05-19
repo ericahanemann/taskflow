@@ -22,11 +22,19 @@ Sistema fullstack de gerenciamento de tarefas estilo Kanban com autenticação, 
 # Clone e instale
 git clone <url-do-repositorio>
 cd taskflow
-nvm use          # Node.js v24
+
+# Configure Node.js v24
+nvm use          # Linux/macOS com .nvmrc
+# OU
+nvm use 24       # Windows
+
 npm install
 
 # Configure ambiente
 cp .env.example .env
+
+# IMPORTANTE: Certifique-se de que Docker Desktop está rodando!
+# Windows: Abra Docker Desktop e aguarde ele iniciar completamente
 
 # Rode tudo
 npm run dev
@@ -49,10 +57,43 @@ O que `npm run dev` faz:
 
 ## Pré-requisitos
 
-- [Docker](https://docs.docker.com/get-docker/) + Docker Compose
-- [nvm](https://github.com/nvm-sh/nvm)
-- Node.js v24 (gerenciado via `.nvmrc`)
+**Obrigatórios:**
+
+- [Docker Desktop](https://docs.docker.com/get-docker/) (inclui Docker Compose)
+- Node.js v24
 - npm 10+
+
+**Instalação do Node.js:**
+
+### Linux/macOS
+
+```bash
+# Instale nvm
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash
+
+# Instale Node.js v24
+nvm install 24
+nvm use 24
+```
+
+### Windows
+
+```bash
+# Instale nvm-windows
+# Download: https://github.com/coreybutler/nvm-windows/releases
+
+# Depois de instalar, abra um novo terminal e execute:
+nvm install 24
+nvm use 24
+```
+
+**Verificação:**
+
+```bash
+node --version   # Deve mostrar v24.x.x
+npm --version    # Deve mostrar 10.x.x
+docker --version # Deve mostrar 24.0+
+```
 
 ---
 

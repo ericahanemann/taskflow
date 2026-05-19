@@ -13,12 +13,11 @@ import {
 } from "@/components/ui/chart";
 import { CompletionSeriesEntry } from "@/modules/dashboard/dashboard.service";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 const chartConfig = {
   count: {
     label: "Conclusões",
-    color: "hsl(var(--chart-1))",
+    color: "hsl(262 70% 55%)", // violet-600
   },
 } satisfies ChartConfig;
 
@@ -26,19 +25,16 @@ type PeriodFilter = "today" | "7days" | "30days";
 
 interface CompletionFlowChartProps {
   data: CompletionSeriesEntry[];
-  disabled?: boolean;
   onPeriodChange?: (period: PeriodFilter) => void;
 }
 
 export function CompletionFlowChart({
   data,
-  disabled = false,
   onPeriodChange,
 }: CompletionFlowChartProps) {
   const [selectedPeriod, setSelectedPeriod] = useState<PeriodFilter>("30days");
 
   const handlePeriodChange = (period: PeriodFilter) => {
-    if (disabled) return;
     setSelectedPeriod(period);
     onPeriodChange?.(period);
   };
@@ -66,8 +62,6 @@ export function CompletionFlowChart({
             variant={selectedPeriod === "today" ? "default" : "outline"}
             size="sm"
             onClick={() => handlePeriodChange("today")}
-            disabled={disabled}
-            className={cn(disabled && "cursor-not-allowed opacity-50")}
           >
             Hoje
           </Button>
@@ -75,8 +69,6 @@ export function CompletionFlowChart({
             variant={selectedPeriod === "7days" ? "default" : "outline"}
             size="sm"
             onClick={() => handlePeriodChange("7days")}
-            disabled={disabled}
-            className={cn(disabled && "cursor-not-allowed opacity-50")}
           >
             7 Dias
           </Button>
@@ -84,15 +76,16 @@ export function CompletionFlowChart({
             variant={selectedPeriod === "30days" ? "default" : "outline"}
             size="sm"
             onClick={() => handlePeriodChange("30days")}
-            disabled={disabled}
-            className={cn(disabled && "cursor-not-allowed opacity-50")}
           >
             30 Dias
           </Button>
         </div>
       </CardHeader>
       <CardContent>
-        <ChartContainer config={chartConfig} className="h-100 w-full">
+        <ChartContainer
+          config={chartConfig}
+          className="h-[400px] w-full min-h-[300px] [&>div]:h-full [&>div]:w-full"
+        >
           <BarChart
             data={chartData}
             margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
