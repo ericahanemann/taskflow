@@ -28,6 +28,10 @@ interface CompletionFlowChartProps {
   onPeriodChange?: (period: PeriodFilter) => void;
 }
 
+/**
+ * @component CompletionFlowChart
+ * @description Bar chart showing task completions over time with period filter buttons (today/7days/30days).
+ */
 export function CompletionFlowChart({
   data,
   onPeriodChange,

@@ -1,5 +1,9 @@
 import { api } from "@/lib/api";
 
+/**
+ * @interface UserListItem
+ * @description User object returned in user list endpoint
+ */
 export interface UserListItem {
   id: string;
   name: string;
@@ -14,6 +18,10 @@ export interface ListUsersParams {
   limit?: number;
 }
 
+/**
+ * @interface ListUsersResponse
+ * @description Paginated user list response
+ */
 export interface ListUsersResponse {
   data: UserListItem[];
   meta: {
@@ -24,6 +32,10 @@ export interface ListUsersResponse {
   };
 }
 
+/**
+ * @service usersService
+ * @description API client for user-related operations (primarily used for assignee selection)
+ */
 export const usersService = {
   async list(params?: ListUsersParams): Promise<ListUsersResponse> {
     const response = await api.get<ListUsersResponse>("/users", { params });

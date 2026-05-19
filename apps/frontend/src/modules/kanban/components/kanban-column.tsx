@@ -23,7 +23,7 @@ interface KanbanColumnProps {
 
 /**
  * @component KanbanColumn
- * @description Renderiza uma coluna do kanban com cards ordenaveis e criacao rapida de card no status da coluna.
+ * @description Sortable kanban column with droppable area, task cards, and quick-create button for that status.
  */
 export function KanbanColumn({
   status,

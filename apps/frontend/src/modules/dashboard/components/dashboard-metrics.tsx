@@ -32,6 +32,11 @@ const PRIORITY_STYLES: Record<string, string> = {
   HIGH: "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300",
 };
 
+/**
+ * @component DashboardMetrics
+ * @description Main dashboard view with metrics cards, pie chart, assignee distribution, and completion timeline.
+ * Uses memoized date range to prevent infinite re-renders caused by object recreation.
+ */
 export function DashboardMetrics() {
   const [completionPeriod, setCompletionPeriod] =
     useState<PeriodFilter>("30days");

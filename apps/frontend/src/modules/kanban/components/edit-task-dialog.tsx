@@ -66,12 +66,20 @@ import {
 } from "@/modules/tasks/use-tasks";
 import { useUsersForAssignee } from "@/modules/users/use-users";
 
+/**
+ * @interface EditTaskDialogProps
+ * @description Props for task edit modal dialog
+ */
 interface EditTaskDialogProps {
   task: TaskItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
+/**
+ * @interface TaskDraft
+ * @description Internal form state for task editing
+ */
 interface TaskDraft {
   title: string;
   description: string;

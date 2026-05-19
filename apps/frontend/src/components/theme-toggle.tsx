@@ -4,6 +4,10 @@ import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 
+/**
+ * @component ThemeToggle
+ * @description Button to toggle between dark and light theme using next-themes.
+ */
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
 
