@@ -12,7 +12,10 @@ import type {
 
 export const ME_QUERY_KEY = ["me"] as const;
 
-// NestJS ValidationPipe returns messages as string[]; other errors return a string.
+/**
+ * @function getErrorMessage
+ * @description Extracts user-friendly error message from Axios error response. Handles NestJS ValidationPipe array format.
+ */
 function getErrorMessage(error: unknown, fallback: string): string {
   if (isAxiosError(error)) {
     const message = error.response?.data?.message;
@@ -24,6 +27,10 @@ function getErrorMessage(error: unknown, fallback: string): string {
 
 // queries
 
+/**
+ * @hook useMe
+ * @description Fetches current authenticated user. Always refetches on mount to ensure auth state is fresh.
+ */
 export function useMe() {
   return useQuery<User | null>({
     queryKey: ME_QUERY_KEY,
@@ -41,6 +48,10 @@ export function useMe() {
 
 // mutations
 
+/**
+ * @hook useLogin
+ * @description Mutation for user login. Sets auth state and redirects to dashboard on success.
+ */
 export function useLogin() {
   const queryClient = useQueryClient();
 
@@ -60,6 +71,10 @@ export function useLogin() {
   });
 }
 
+/**
+ * @hook useRegister
+ * @description Mutation for user registration. Sets auth state and redirects to dashboard on success.
+ */
 export function useRegister() {
   const queryClient = useQueryClient();
 
@@ -82,6 +97,10 @@ export function useRegister() {
   });
 }
 
+/**
+ * @hook useLogout
+ * @description Mutation for user logout. Clears auth state and redirects to login page.
+ */
 export function useLogout() {
   const router = useRouter();
   const queryClient = useQueryClient();

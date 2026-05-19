@@ -2,6 +2,10 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
 
+/**
+ * @dto ListTaskHistoryQueryDto
+ * @description Pagination params for task status history list.
+ */
 export class ListTaskHistoryQueryDto {
   @ApiPropertyOptional({ example: 1, default: 1 })
   @IsOptional()

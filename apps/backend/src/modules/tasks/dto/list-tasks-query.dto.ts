@@ -12,6 +12,10 @@ import {
   Min,
 } from 'class-validator';
 
+/**
+ * @dto ListTasksQueryDto
+ * @description Query params for task list filtering: status, priority, assigneeId, search, tag, date range, and pagination.
+ */
 export class ListTasksQueryDto {
   @ApiPropertyOptional({ enum: Status })
   @IsOptional()

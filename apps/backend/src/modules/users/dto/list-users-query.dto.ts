@@ -9,6 +9,10 @@ import {
   Min,
 } from 'class-validator';
 
+/**
+ * @dto ListUsersQueryDto
+ * @description Query params for user listing with search and pagination for assignee selection.
+ */
 export class ListUsersQueryDto {
   @ApiPropertyOptional({
     example: 'grace',

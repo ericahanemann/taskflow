@@ -1,8 +1,19 @@
+/**
+ * @type TaskStatus
+ * @description Task workflow statuses matching backend enum
+ */
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE";
 
+/**
+ * @type TaskPriority
+ * @description Task priority levels
+ */
 export type TaskPriority = "LOW" | "MEDIUM" | "HIGH";
 
-// backend API response type
+/**
+ * @interface Task
+ * @description Backend API response type for tasks with full relations
+ */
 export interface Task {
   id: string;
   title: string;
@@ -22,7 +33,10 @@ export interface Task {
   tags: string[];
 }
 
-// frontend display type used by board and dialogs
+/**
+ * @interface TaskItem
+ * @description Frontend-optimized task type used by kanban board and dialogs
+ */
 export interface TaskItem {
   id: string;
   title: string;
@@ -35,7 +49,10 @@ export interface TaskItem {
   status: TaskStatus;
 }
 
-// convert backend Task to frontend TaskItem
+/**
+ * @function taskToTaskItem
+ * @description Converts backend Task to frontend TaskItem, flattening nested relations
+ */
 export function taskToTaskItem(task: Task): TaskItem {
   return {
     id: task.id,

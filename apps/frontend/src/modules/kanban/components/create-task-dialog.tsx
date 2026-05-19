@@ -39,7 +39,7 @@ interface CreateTaskDialogProps {
 
 /**
  * @component CreateTaskDialog
- * @description Modal de criacao de card com status fixo da coluna de origem e validacao basica de formulario.
+ * @description Modal for creating new task with prefilled status from column and basic form validation.
  */
 export function CreateTaskDialog({
   defaultStatus,

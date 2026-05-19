@@ -22,6 +22,10 @@ interface StatusPieChartProps {
   data: CardByStatus[];
 }
 
+/**
+ * @component StatusPieChart
+ * @description Donut chart showing task distribution by status with total count in center. Uses distinct violet color variants.
+ */
 export function StatusPieChart({ data }: StatusPieChartProps) {
   const totalTasks = data.reduce((acc, item) => acc + item.count, 0);
 

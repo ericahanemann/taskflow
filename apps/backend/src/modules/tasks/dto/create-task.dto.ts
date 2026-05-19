@@ -13,6 +13,10 @@ import {
   MaxLength,
 } from 'class-validator';
 
+/**
+ * @dto CreateTaskDto
+ * @description Validates task creation payload with title, description, priority, status, dueDate, assigneeId, and tags (max 20, normalized to lowercase).
+ */
 export class CreateTaskDto {
   @ApiProperty({
     example: 'Prepare sprint review',

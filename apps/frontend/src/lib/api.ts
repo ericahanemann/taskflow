@@ -1,5 +1,10 @@
 import axios from "axios";
 
+/**
+ * @constant api
+ * @description Axios instance configured for backend API calls with httpOnly cookie credentials.
+ * Automatically redirects to /login on 401 responses (except when already on auth routes).
+ */
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL ?? "/api",
   withCredentials: true,

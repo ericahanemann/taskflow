@@ -2,6 +2,10 @@ import { api } from "@/lib/api";
 import type { Task, TaskPriority, TaskStatus } from "@/modules/kanban/types";
 import type { AxiosProgressEvent } from "axios";
 
+/**
+ * @interface CreateTaskDto
+ * @description Payload for creating a new task. Only title is required.
+ */
 export interface CreateTaskDto {
   title: string;
   description?: string;
@@ -12,6 +16,10 @@ export interface CreateTaskDto {
   tags?: string[];
 }
 
+/**
+ * @interface UpdateTaskDto
+ * @description Payload for partial task updates. All fields optional.
+ */
 export interface UpdateTaskDto {
   title?: string;
   description?: string;
@@ -21,10 +29,18 @@ export interface UpdateTaskDto {
   tags?: string[];
 }
 
+/**
+ * @interface UpdateTaskStatusDto
+ * @description Payload for updating task status (used in kanban drag-and-drop)
+ */
 export interface UpdateTaskStatusDto {
   status: TaskStatus;
 }
 
+/**
+ * @interface ListTasksParams
+ * @description Query parameters for task list with filters, pagination, and search
+ */
 export interface ListTasksParams {
   page?: number;
   limit?: number;
@@ -37,6 +53,10 @@ export interface ListTasksParams {
   dueTo?: string;
 }
 
+/**
+ * @interface ListTasksResponse
+ * @description Paginated task list response with metadata
+ */
 export interface ListTasksResponse {
   data: Task[];
   meta: {
@@ -79,10 +99,18 @@ export interface TaskAttachment {
   createdAt: string;
 }
 
+/**
+ * @interface UploadTaskAttachmentOptions
+ * @description Options for file upload with progress callback
+ */
 interface UploadTaskAttachmentOptions {
   onUploadProgress?: (event: AxiosProgressEvent) => void;
 }
 
+/**
+ * @service tasksService
+ * @description API client for task CRUD operations, status updates, history, and file attachments
+ */
 export const tasksService = {
   async list(params?: ListTasksParams): Promise<ListTasksResponse> {
     const response = await api.get<ListTasksResponse>("/tasks", { params });

@@ -41,6 +41,10 @@ function validateWorkerEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   };
 }
 
+/**
+ * @module WorkerModule
+ * @description Worker application module that connects to BullMQ notifications queue and processes email jobs via NotificationsProcessor.
+ */
 @Module({
   imports: [
     ConfigModule.forRoot({

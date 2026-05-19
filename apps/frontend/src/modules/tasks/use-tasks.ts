@@ -13,6 +13,10 @@ import {
 
 const TASKS_QUERY_KEY = ["tasks"] as const;
 
+/**
+ * @hook useTasks
+ * @description Fetches paginated task list with optional filters. Data considered fresh for 60 seconds.
+ */
 export function useTasks(params?: ListTasksParams) {
   return useQuery({
     queryKey: [...TASKS_QUERY_KEY, params],
@@ -21,6 +25,10 @@ export function useTasks(params?: ListTasksParams) {
   });
 }
 
+/**
+ * @hook useTaskHistory
+ * @description Fetches task status change history. Always refetches to show latest changes.
+ */
 export function useTaskHistory(
   taskId: string,
   params?: { page?: number; limit?: number },
@@ -34,6 +42,10 @@ export function useTaskHistory(
   });
 }
 
+/**
+ * @hook useTaskAttachments
+ * @description Fetches task attachments list
+ */
 export function useTaskAttachments(taskId: string, enabled = true) {
   return useQuery({
     queryKey: ["task-attachments", taskId],
@@ -42,6 +54,10 @@ export function useTaskAttachments(taskId: string, enabled = true) {
   });
 }
 
+/**
+ * @hook useCreateTask
+ * @description Mutation for creating new task. Invalidates task list on success.
+ */
 export function useCreateTask() {
   const queryClient = useQueryClient();
 
@@ -58,6 +74,10 @@ export function useCreateTask() {
   });
 }
 
+/**
+ * @hook useUpdateTask
+ * @description Mutation for updating task properties. Invalidates task list and history on success.
+ */
 export function useUpdateTask() {
   const queryClient = useQueryClient();
 
@@ -79,6 +99,10 @@ export function useUpdateTask() {
   });
 }
 
+/**
+ * @hook useUpdateTaskStatus
+ * @description Mutation for updating task status with optimistic updates. Used in kanban drag-and-drop.
+ */
 export function useUpdateTaskStatus() {
   const queryClient = useQueryClient();
 
@@ -124,6 +148,10 @@ export function useUpdateTaskStatus() {
   });
 }
 
+/**
+ * @hook useDeleteTask
+ * @description Mutation for deleting a task. Only creators can delete.
+ */
 export function useDeleteTask() {
   const queryClient = useQueryClient();
 
@@ -140,6 +168,10 @@ export function useDeleteTask() {
   });
 }
 
+/**
+ * @hook useUploadTaskAttachment
+ * @description Mutation for uploading file attachment to a task with progress tracking
+ */
 export function useUploadTaskAttachment(taskId: string) {
   const queryClient = useQueryClient();
 

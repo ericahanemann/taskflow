@@ -44,6 +44,10 @@ interface TaskCardProps {
   onEdit: (task: TaskItem) => void;
 }
 
+/**
+ * @interface TaskCardContentProps
+ * @description Props for reusable task card content (used in drag overlay and sortable card)
+ */
 interface TaskCardContentProps {
   task: TaskItem;
   className?: string;
@@ -58,6 +62,10 @@ function getFirstName(fullName: string | null | undefined): string {
   return firstName || fullName;
 }
 
+/**
+ * @component TaskCardContent
+ * @description Core task card UI with priority badge, assignee, due date, and delete/edit actions.
+ */
 function TaskCardContent({
   task,
   className,

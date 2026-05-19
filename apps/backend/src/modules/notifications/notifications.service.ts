@@ -21,6 +21,10 @@ const JOB_OPTIONS = {
   removeOnFail: 5_000,
 } as const;
 
+/**
+ * @service NotificationsService
+ * @description Enqueues email notification jobs to BullMQ for task assignment, status changes, and due date reminders with deduplication.
+ */
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);

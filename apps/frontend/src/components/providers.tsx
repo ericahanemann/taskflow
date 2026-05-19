@@ -6,6 +6,10 @@ import { Toaster } from "@/components/ui/sonner";
 import { useState } from "react";
 import { ThemeProvider } from "next-themes";
 
+/**
+ * @component Providers
+ * @description Root providers wrapper: TanStack Query, Auth, Theme, and Toast notifications.
+ */
 export function Providers({ children }: { children: React.ReactNode }) {
   // create the queryclient inside the component
   const [queryClient] = useState(
