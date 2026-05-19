@@ -1,134 +1,95 @@
 # TaskFlow
 
-Sistema fullstack de gerenciamento de tarefas estilo Kanban com autenticação, dashboard analítico e notificações por email via worker assíncrono.
+Sistema fullstack de gerenciamento de tarefas com quadro Kanban, autenticação, dashboard analítico e notificações assíncronas por email.
 
 **Stack:** Next.js · React · NestJS · PostgreSQL · Redis · BullMQ · Docker
 
 ---
 
-## Funcionalidades
+## O que o App Faz
 
-- Autenticação JWT — Login/registro, rotas protegidas, validação de formulários, hash bcrypt
-- Quadro Kanban — 4 colunas (TODO, IN_PROGRESS, IN_REVIEW, DONE), drag-and-drop com dnd-kit, atualização otimista
-- Modal de Edição — Título, descrição, responsável, prioridade, data de entrega, tags, histórico de mudanças, upload de anexos
-- Dashboard Analítico — Cards por status, tarefas por responsável, tarefas atrasadas, fluxo de conclusão, filtro por período
-- Fila de Email — Notificações assíncronas via BullMQ (atribuição, mudança de status, prazo próximo)
-
----
-
-## Quick Start
-
-```bash
-# Clone e instale
-git clone <url-do-repositorio>
-cd taskflow
-
-# Configure Node.js v24
-nvm use          # Linux/macOS com .nvmrc
-# OU
-nvm use 24       # Windows
-
-npm install
-
-# Configure ambiente
-cp .env.example .env
-
-# IMPORTANTE: Certifique-se de que Docker Desktop está rodando!
-# Windows: Abra Docker Desktop e aguarde ele iniciar completamente
-
-# Rode tudo
-npm run dev
-```
-
-Acesse:
-
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:3001/api
-- API Docs: http://localhost:3001/api/docs
-
-O que `npm run dev` faz:
-
-1. Sobe Postgres + Redis + Worker (Docker)
-2. Aguarda banco ficar saudável
-3. Aplica migrations
-4. Inicia frontend e backend localmente
+- **Autenticação** — Login/registro com JWT, rotas protegidas, validação de formulários
+- **Quadro Kanban** — 4 colunas (TODO, IN_PROGRESS, IN_REVIEW, DONE), drag-and-drop, atualizações otimistas
+- **Detalhes da Tarefa** — Editar título, descrição, responsável, prioridade, prazo, tags, ver histórico, fazer upload de anexos
+- **Dashboard** — Cards por status, tarefas por responsável, tarefas atrasadas, fluxo de conclusão, filtros por período
+- **Notificações por Email** — Notificações assíncronas via BullMQ (atribuição de tarefas, mudanças de status, lembretes de prazo)
+- **Modelo de Quadro Híbrido** — Você vê tarefas que criou E tarefas atribuídas a você
 
 ---
 
 ## Pré-requisitos
 
-**Obrigatórios:**
+- **Node.js v24** e **npm 10+**
+- **Docker** e **Docker Compose**
 
-- [Docker Desktop](https://docs.docker.com/get-docker/) (inclui Docker Compose)
-- Node.js v24
-- npm 10+
-
-**Instalação do Node.js:**
-
-### Linux/macOS
-
-```bash
-# Instale nvm
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash
-
-# Instale Node.js v24
-nvm install 24
-nvm use 24
-```
-
-### Windows
-
-```bash
-# Instale nvm-windows
-# Download: https://github.com/coreybutler/nvm-windows/releases
-
-# Depois de instalar, abra um novo terminal e execute:
-nvm install 24
-nvm use 24
-```
-
-**Verificação:**
-
-```bash
-node --version   # Deve mostrar v24.x.x
-npm --version    # Deve mostrar 10.x.x
-docker --version # Deve mostrar 24.0+
-```
+> **Nota:** Docker Desktop (Windows/macOS) já inclui Docker e Docker Compose. Usuários Linux podem instalar Docker Engine diretamente e Docker Compose separadamente, ou usar Docker Desktop para Linux.
 
 ---
 
-## Como Executar
+## Início Rápido
 
-### Opção 1: Tudo Junto (Docker + Local)
+```bash
+# 1. Clone o repositório
+git clone <url-do-repositorio>
+cd taskflow
 
-Melhor para avaliar o projeto rapidamente.
+# 2. Instale as dependências
+npm install
+
+# 3. Configure as variáveis de ambiente
+cp .env.example .env
+
+# 4. Certifique-se de que o Docker Desktop está rodando!
+
+# 5. Inicie tudo
+npm run dev
+```
+
+Acesse:
+
+- **Frontend:** http://localhost:3000
+- **Backend API:** http://localhost:3001/api
+- **Documentação da API:** http://localhost:3001/api/docs
+
+Pronto. O `npm run dev` faz:
+
+1. Inicia Postgres + Redis + Worker (Docker)
+2. Aguarda o banco de dados ficar pronto
+3. Executa as migrations
+4. Inicia frontend e backend localmente
+
+---
+
+## Como Executar (Modos Diferentes)
+
+### Modo 1: Híbrido (Recomendado)
+
+Melhor para testar o app rapidamente.
 
 ```bash
 npm run dev
 ```
-
-O que roda onde:
 
 - **Docker:** Postgres, Redis, Worker
 - **Local:** Frontend, Backend
 
-### Opção 2: Tudo Local (Debug)
+### Modo 2: Tudo Local (Modo Debug)
 
-Melhor para desenvolvimento e debugging do worker.
+Melhor para debugar o worker ou backend.
 
 ```bash
-# Terminal 1: Infraestrutura
+# Terminal 1: Inicia banco de dados + Redis
 docker compose up -d postgres redis
 
-# Terminal 2: Backend
+# Terminal 2: Inicia backend
 cd apps/backend
 npm run start:dev
 
-# Terminal 3: Frontend
+# Terminal 3: Inicia frontend
 cd apps/frontend
 npm run dev
 
-# Terminal 4: Worker
+# Terminal 4: Inicia worker
 cd apps/worker
 npm run start:dev
 ```
@@ -136,66 +97,19 @@ npm run start:dev
 ### Comandos Docker
 
 ```bash
-npm run services:up      # Sobe todos os containers
-npm run services:stop    # Para sem remover dados
-npm run services:down    # Remove containers (mantém volumes)
-```
-
----
-
-## Como Funcionam as Notificações por Email
-
-### Gatilhos
-
-| Ação                     | Comportamento                                                 | Debounce |
-| ------------------------ | ------------------------------------------------------------- | -------- |
-| **Atribuição de tarefa** | Email enviado imediatamente ao responsável                    | Não      |
-| **Mudança de status**    | Email agrupado em janelas de 5 minutos                        | Sim\*    |
-| **Prazo próximo**        | Cron às 9h e 15h em dias úteis (tarefas com prazo em até 24h) | Sim\*\*  |
-
-\*Se o status mudar 5× em 5 minutos, apenas 1 email é enviado com o status final.
-
-\*\*Cada tarefa gera no máximo 1 email por dia sobre prazo próximo.
-
-### Regras
-
-- Usuário não recebe email de ações que ele mesmo executou
-- Tarefas sem responsável não geram notificações
-- Tarefas concluídas são ignoradas pelo cron de prazo
-- Emails têm 3 tentativas com backoff exponencial (2s → 4s → 8s)
-- Falha no email não bloqueia a operação da tarefa
-
-### SMTP em Desenvolvimento
-
-Use [Ethereal Email](https://ethereal.email) (SMTP fake gratuito):
-
-1. Gere credenciais em https://ethereal.email
-2. Configure no `.env`:
-
-```env
-SMTP_HOST=smtp.ethereal.email
-SMTP_PORT=587
-SMTP_USER=<seu-usuario>
-SMTP_PASS=<sua-senha>
-SMTP_FROM="TaskFlow <no-reply@taskflow.dev>"
-```
-
-3. Emails aparecerão em https://ethereal.email/messages
-
-O worker loga a URL de preview:
-
-```
-[MailerService] Email preview (Ethereal): https://ethereal.email/message/abc123
+npm run services:up      # Inicia todos os containers
+npm run services:stop    # Para (mantém dados)
+npm run services:down    # Para e remove (mantém volumes)
 ```
 
 ---
 
 ## Variáveis de Ambiente
 
-Copie `.env.example` para `.env` e ajuste conforme necessário:
+Copie `.env.example` para `.env`. Aqui está o que você precisa configurar:
 
 ```env
-# Postgres
+# Database
 POSTGRES_USER=taskflow
 POSTGRES_PASSWORD=taskflow
 POSTGRES_DB=taskflow
@@ -204,137 +118,206 @@ DATABASE_URL="postgresql://taskflow:taskflow@localhost:5432/taskflow"
 # Backend
 NODE_ENV=development
 PORT=3001
-JWT_SECRET="change-this-to-a-long-random-secret"  # Mude em produção
+JWT_SECRET="change-this-to-a-long-random-secret"  # MUDE EM PRODUÇÃO
 JWT_EXPIRES_IN="7d"
 FRONTEND_ORIGIN="http://localhost:3000"
 
 # Frontend
-NEXT_PUBLIC_API_URL="/api"  # Proxy para evitar CORS
+NEXT_PUBLIC_API_URL="/api"  # Usa proxy para evitar CORS
 
 # Redis
-REDIS_HOST=localhost  # Backend e worker local usam localhost
-REDIS_PORT=6379       # Worker em Docker sobrescreve para "redis"
+REDIS_HOST=localhost
+REDIS_PORT=6379
 
-# SMTP (Ethereal para dev)
+# Email (use Ethereal para desenvolvimento)
 SMTP_HOST=smtp.ethereal.email
 SMTP_PORT=587
-SMTP_USER=<gere em ethereal.email>
-SMTP_PASS=<gere em ethereal.email>
+SMTP_USER=<obtenha de ethereal.email>
+SMTP_PASS=<obtenha de ethereal.email>
 SMTP_FROM="TaskFlow <no-reply@taskflow.dev>"
 ```
 
-Em produção, use secrets manager para `JWT_SECRET`, `DATABASE_URL` e credenciais SMTP.
+**Para produção:** Use um gerenciador de secrets para `JWT_SECRET`, `DATABASE_URL` e credenciais SMTP.
+
+---
+
+## Notificações por Email (Como Funcionam)
+
+### O que Dispara Emails
+
+| Ação                 | Quando o Email é Enviado                          | Debounce? |
+| -------------------- | ------------------------------------------------- | --------- |
+| **Tarefa atribuída** | Imediatamente quando alguém te atribui uma tarefa | Não       |
+| **Status alterado**  | Agrupados em janelas de 5 minutos                 | Sim\*     |
+| **Prazo próximo**    | Cron roda às 9h e 15h em dias úteis               | Sim\*\*   |
+
+\*Se o status mudar 5 vezes em 5 minutos, apenas 1 email é enviado com o status final.
+
+\*\*Cada tarefa envia no máximo 1 lembrete de prazo por dia.
+
+### Regras
+
+- Você não recebe emails de ações que você mesmo faz
+- Tarefas sem responsável não enviam notificações
+- Tarefas concluídas são ignoradas pelo cron de prazo
+- Emails têm 3 tentativas com backoff exponencial (2s → 4s → 8s)
+- Falhas no envio de email não bloqueiam operações de tarefa
+
+### Testando Emails Localmente
+
+Use [Ethereal Email](https://ethereal.email) (SMTP fake gratuito):
+
+1. Acesse https://ethereal.email e crie uma conta
+2. Adicione as credenciais no `.env`:
+
+```env
+SMTP_HOST=smtp.ethereal.email
+SMTP_PORT=587
+SMTP_USER=<seu-usuario-ethereal>
+SMTP_PASS=<sua-senha-ethereal>
+SMTP_FROM="TaskFlow <no-reply@taskflow.dev>"
+```
+
+3. Confira os emails em https://ethereal.email/messages
+
+O worker loga uma URL de preview:
+
+```
+[MailerService] Email preview (Ethereal): https://ethereal.email/message/abc123
+```
 
 ---
 
 ## Arquitetura
 
-### Estrutura do Monorepo
+### Estrutura de Pastas
 
 ```
 taskflow/
 ├── apps/
-│   ├── frontend/    # Next.js App Router (porta 3000)
-│   ├── backend/     # NestJS API REST (porta 3001)
+│   ├── frontend/    # Next.js (porta 3000)
+│   ├── backend/     # NestJS REST API (porta 3001)
 │   └── worker/      # Processador BullMQ (Docker)
-├── scripts/         # Utilitários (wait-for-postgres.js, wait-for-redis.js)
+├── scripts/         # Scripts auxiliares (wait-for-postgres.js, wait-for-redis.js)
 ├── docker-compose.yml
 ├── .env.example
-└── package.json     # Workspaces npm
+└── package.json     # npm workspaces
 ```
 
 ### Fluxo de Dados
 
 ```
-Frontend (Next.js)
+Frontend → Backend → Fila Redis → Worker → Email Enviado
+   │          │
+   │          └─→ PostgreSQL (tarefas, usuários, histórico)
    │
-   ├─→ GET /api/auth/me       → Backend valida JWT
-   ├─→ GET /api/tasks         → Backend retorna tasks
-   ├─→ PATCH /api/tasks/:id   → Backend atualiza task
-   │                             └─→ NotificationsService.enqueue()
-   │                                   └─→ Redis (BullMQ)
-   │                                         └─→ Worker processa
-   │                                               └─→ Email enviado
-   │
-   └─→ GET /api/dashboard/metrics → Backend agrega dados
+   └─→ TanStack Query (cache + atualizações otimistas)
 ```
+
+---
+
+## Modelo de Colaboração
+
+Você vê tarefas que **criou** OU tarefas **atribuídas a você**.
+
+- Se você cria uma tarefa e atribui ao Bob, Bob consegue ver no quadro dele
+- Bob pode atualizar a tarefa, mudar status, adicionar anexos, etc.
+- Apenas o criador original pode deletar uma tarefa
+
+### Por que essa Abordagem?
+
+Essa foi a melhor opção considerando o tempo disponível para construir o app. Resolve o problema central de colaboração.
+
+**O que seria o ideal:** Implementar quadros compartilháveis (workspaces) onde times colaboram em um quadro compartilhado. Isso inclui:
+
+- Sistema de gerenciamento de quadros
+- Modelo de permissões (dono/admin/membro)
+- UI para compartilhar quadros
+- Controle de acesso mais complexo
 
 ---
 
 ## Testes
 
 ```bash
-# Backend (unitários + e2e)
+# Backend (unit + e2e)
 cd apps/backend
-npm test              # Unitários
-npm run test:e2e      # E2E (auth, tasks, dashboard)
-npm run test:cov      # Cobertura
+npm test              # Testes unitários
+npm run test:e2e      # Testes E2E (auth, tasks, dashboard)
+npm run test:cov      # Relatório de cobertura
 
-# Worker (unitários)
+# Worker (unit)
 cd apps/worker
 npm test
 ```
 
-Cobertura atual: **~85%** em serviços críticos (auth, tasks, notifications).
+Cobertura atual: **~85%** nos serviços críticos (auth, tasks, notifications).
 
 ---
 
-## Frontend Stack
+## Stack Técnica
+
+### Frontend
 
 - **Next.js 15** (App Router) — SSR/CSR híbrido
-- **React 19** — Server e Client Components
-- **TypeScript** — Type-safe em todo o código
+- **React 19** — Server + Client Components
+- **TypeScript** — Type safety em todo lugar
 - **TailwindCSS** — Estilização utility-first
 - **shadcn/ui** — Componentes acessíveis (Radix UI)
-- **TanStack Query** — Cache e estado servidor
+- **TanStack Query** — Gerenciamento de estado servidor
 - **React Hook Form + Zod** — Validação de formulários
 - **dnd-kit** — Drag-and-drop acessível
 - **Recharts** — Gráficos do dashboard
 
----
-
-## Backend Stack
+### Backend
 
 - **NestJS** — Framework modular e testável
-- **Prisma 7** — ORM type-safe com migrations
-- **PostgreSQL 16** — Banco relacional
+- **Prisma 7** — ORM type-safe
+- **PostgreSQL 16** — Banco de dados relacional
 - **Passport + JWT** — Autenticação stateless
-- **BullMQ + Redis** — Fila assíncrona
+- **BullMQ + Redis** — Fila de jobs assíncrona
 - **Nodemailer** — Envio de emails
 - **class-validator** — Validação de DTOs
 
 ---
 
-## Decisões Técnicas
+## Por que essas Escolhas?
 
-### Por que httpOnly cookie em vez de localStorage?
+### httpOnly cookies em vez de localStorage?
 
-**Segurança.** XSS não consegue acessar cookies httpOnly. O `proxy.ts` do Next.js lê cookies nativamente sem JavaScript.
+**Segurança.** Ataques XSS não conseguem roubar cookies httpOnly. O proxy do Next.js lê cookies nativamente.
 
-### Por que worker separado?
+### Processo worker separado?
 
-**Isolamento.** Falha no envio de email não derruba a API. Worker pode ser escalado independentemente (5 workers, 1 backend).
+**Isolamento.** Falhas no envio de email não derrubam a API. Worker pode escalar independentemente.
 
-### Por que optimistic updates no Kanban?
+### Atualizações otimistas no Kanban?
 
-**UX.** Drag-and-drop precisa ser instantâneo. TanStack Query atualiza cache localmente e reverte se a API falhar.
+**UX.** Drag-and-drop precisa parecer instantâneo. TanStack Query atualiza localmente e reverte se a API falhar.
 
-### Por que cron às 9h e 15h em vez de toda hora?
+### Cron apenas às 9h e 15h?
 
-**Eficiência.** Reduz 24 queries/dia para 10 queries/semana. Usuários só precisam de avisos em horário comercial.
+**Eficiência.** Reduz de 24 queries/dia para 10 queries/semana. Usuários só precisam de lembretes no horário comercial.
 
-### Por que monorepo?
+### Monorepo?
 
-**DX.** Um `npm install`, um `npm run dev`, dependências compartilhadas deduplicadas. Código de frontend e backend em um lugar só.
+**Experiência do desenvolvedor.** Um `npm install`, um `npm run dev`, dependências compartilhadas. Tudo em um lugar.
 
-### Trade-offs Considerados
+### Tarefas compartilhadas em vez de workspaces compartilhados?
 
-| Decisão            | Benefício                  | Custo                                  |
-| ------------------ | -------------------------- | -------------------------------------- |
-| httpOnly cookie    | XSS protection             | Precisa de `credentials: true` no CORS |
-| Worker separado    | Isolamento, escalabilidade | Mais um serviço Docker                 |
-| Optimistic updates | UX instantâneo             | Lógica de rollback no erro             |
-| Monorepo           | DX unificado               | Workspaces npm (curva de aprendizado)  |
-| Debounce 5min      | Reduz spam                 | Email pode atrasar 5 minutos           |
+**Restrições de tempo.** Resolve 80% das necessidades de colaboração com 20% da complexidade. Pode evoluir depois se necessário.
+
+---
+
+## Trade-offs
+
+| Decisão                | Benefício                  | Custo                                  |
+| ---------------------- | -------------------------- | -------------------------------------- |
+| httpOnly cookie        | Proteção XSS               | Precisa de `credentials: true`         |
+| Worker separado        | Isolamento, escalabilidade | Mais um serviço Docker                 |
+| Atualizações otimistas | UX instantâneo             | Lógica de rollback no erro             |
+| Monorepo               | DX unificado               | Curva de aprendizado do npm workspaces |
+| Debounce de email      | Menos spam                 | Até 5min de atraso                     |
+| Tarefas compartilhadas | Rápido de construir        | Sem permissões granulares              |
 
 ---
