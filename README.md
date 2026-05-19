@@ -2,7 +2,7 @@
 
 Sistema fullstack de gerenciamento de tarefas com quadro Kanban, autenticação, dashboard analítico e notificações assíncronas por email.
 
-**Stack:** Next.js · React · NestJS · PostgreSQL · Redis · BullMQ · Docker
+**Stack Principal:** Next.js · React · NestJS · PostgreSQL · Redis · BullMQ · Docker
 
 ---
 
@@ -13,16 +13,21 @@ Sistema fullstack de gerenciamento de tarefas com quadro Kanban, autenticação,
 - **Detalhes da Tarefa** — Editar título, descrição, responsável, prioridade, prazo, tags, ver histórico, fazer upload de anexos
 - **Dashboard** — Cards por status, tarefas por responsável, tarefas atrasadas, fluxo de conclusão, filtros por período
 - **Notificações por Email** — Notificações assíncronas via BullMQ (atribuição de tarefas, mudanças de status, lembretes de prazo)
-- **Modelo de Quadro Híbrido** — Você vê tarefas que criou E tarefas atribuídas a você
+- **Modelo de Compartilhamento** — Você vê tarefas que criou E tarefas atribuídas a você |
 
 ---
 
 ## Pré-requisitos
 
-- **Node.js v24** e **npm 10+**
+- **NVM** (recomendado) ou **Node.js v24 (LTS)**
+- **npm 10+**
 - **Docker** e **Docker Compose**
 
-> **Nota:** Docker Desktop (Windows/macOS) já inclui Docker e Docker Compose. Usuários Linux podem instalar Docker Engine diretamente e Docker Compose separadamente, ou usar Docker Desktop para Linux.
+Este repositório inclui `.nvmrc` com `lts/krypton` para facilitar setup de versão do Node.
+
+> Se sua instalação de NVM não suportar o alias `lts/krypton`, instale manualmente uma versão **Node 24 LTS**.
+
+> Docker Desktop (Windows/macOS) já inclui Docker e Docker Compose. Usuários Linux podem instalar Docker Engine diretamente e Docker Compose separadamente, ou usar Docker Desktop para Linux.
 
 ---
 
@@ -33,15 +38,25 @@ Sistema fullstack de gerenciamento de tarefas com quadro Kanban, autenticação,
 git clone <url-do-repositorio>
 cd taskflow
 
-# 2. Instale as dependências
+# 2. (Opcional, recomendado) Selecione a versão de Node do projeto
+nvm install
+nvm use
+
+# 3. Instale as dependências
 npm install
 
-# 3. Configure as variáveis de ambiente
+# 4. Configure as variáveis de ambiente
 cp .env.example .env
 
-# 4. Certifique-se de que o Docker Desktop está rodando!
+# Windows (PowerShell):
+# Copy-Item .env.example .env
 
-# 5. Inicie tudo
+# Windows (CMD):
+# copy .env.example .env
+
+# 5. Certifique-se de que o Docker Desktop está rodando
+
+# 6. Inicie tudo
 npm run dev
 ```
 
@@ -51,7 +66,7 @@ Acesse:
 - **Backend API:** http://localhost:3001/api
 - **Documentação da API:** http://localhost:3001/api/docs
 
-Pronto. O `npm run dev` faz:
+O `npm run dev` faz:
 
 1. Inicia Postgres + Redis + Worker (Docker)
 2. Aguarda o banco de dados ficar pronto
@@ -60,11 +75,11 @@ Pronto. O `npm run dev` faz:
 
 ---
 
-## Como Executar (Modos Diferentes)
+## Como Executar
 
-### Modo 1: Híbrido (Recomendado)
+### Modo 1: Híbrido - Docker/Local
 
-Melhor para testar o app rapidamente.
+Para testar o app rapidamente.
 
 ```bash
 npm run dev
@@ -73,25 +88,29 @@ npm run dev
 - **Docker:** Postgres, Redis, Worker
 - **Local:** Frontend, Backend
 
-### Modo 2: Tudo Local (Modo Debug)
+### Modo 2: Tudo Local
 
-Melhor para debugar o worker ou backend.
+Melhor para debugar backend e worker fora do Docker.
 
 ```bash
 # Terminal 1: Inicia banco de dados + Redis
 docker compose up -d postgres redis
 
-# Terminal 2: Inicia backend
+# Terminal 2 (na raiz): aguarda DB e aplica migrations
+npm run wait-for-postgres
+npm run migrate
+
+# Terminal 3: Inicia backend
 cd apps/backend
 npm run start:dev
 
-# Terminal 3: Inicia frontend
+# Terminal 4: Inicia frontend
 cd apps/frontend
 npm run dev
 
-# Terminal 4: Inicia worker
+# Terminal 5: Inicia worker
 cd apps/worker
-npm run start:dev
+npm run start
 ```
 
 ### Comandos Docker
@@ -118,18 +137,19 @@ DATABASE_URL="postgresql://taskflow:taskflow@localhost:5432/taskflow"
 # Backend
 NODE_ENV=development
 PORT=3001
-JWT_SECRET="change-this-to-a-long-random-secret"  # MUDE EM PRODUÇÃO
+JWT_SECRET="change-this-to-a-long-random-secret"  # MUDAR EM PRODUÇÃO
 JWT_EXPIRES_IN="7d"
 FRONTEND_ORIGIN="http://localhost:3000"
 
 # Frontend
 NEXT_PUBLIC_API_URL="/api"  # Usa proxy para evitar CORS
+BACKEND_URL="http://localhost:3001/api"  # URL alvo do proxy interno do Next.js
 
 # Redis
 REDIS_HOST=localhost
 REDIS_PORT=6379
 
-# Email (use Ethereal para desenvolvimento)
+# Email (use Ethereal para desenvolvimento -> https://ethereal.email)
 SMTP_HOST=smtp.ethereal.email
 SMTP_PORT=587
 SMTP_USER=<obtenha de ethereal.email>
@@ -138,6 +158,8 @@ SMTP_FROM="TaskFlow <no-reply@taskflow.dev>"
 ```
 
 **Para produção:** Use um gerenciador de secrets para `JWT_SECRET`, `DATABASE_URL` e credenciais SMTP.
+
+**Importante:** `JWT_SECRET` deve ter pelo menos 16 caracteres.
 
 ---
 
@@ -165,7 +187,11 @@ SMTP_FROM="TaskFlow <no-reply@taskflow.dev>"
 
 ### Testando Emails Localmente
 
-Use [Ethereal Email](https://ethereal.email) (SMTP fake gratuito):
+Como testar o envio de email:
+
+#### Opção 1: Ethereal Email (Recomendado)
+
+SMTP fake gratuito que captura emails sem enviar de verdade:
 
 1. Acesse https://ethereal.email e crie uma conta
 2. Adicione as credenciais no `.env`:
@@ -178,12 +204,59 @@ SMTP_PASS=<sua-senha-ethereal>
 SMTP_FROM="TaskFlow <no-reply@taskflow.dev>"
 ```
 
-3. Confira os emails em https://ethereal.email/messages
+3. Confira os emails capturados em https://ethereal.email/messages
 
-O worker loga uma URL de preview:
+O worker loga uma URL de preview para cada email:
 
 ```
 [MailerService] Email preview (Ethereal): https://ethereal.email/message/abc123
+```
+
+#### Opção 2: Mailtrap
+
+Serviço profissional que captura emails em uma inbox fake. Oferece plano gratuito:
+
+1. Crie conta em https://mailtrap.io
+2. Copie as credenciais SMTP da inbox de teste
+3. Configure no `.env`:
+
+```env
+SMTP_HOST=sandbox.smtp.mailtrap.io
+SMTP_PORT=2525
+SMTP_USER=<seu-usuario-mailtrap>
+SMTP_PASS=<sua-senha-mailtrap>
+SMTP_FROM="TaskFlow <no-reply@taskflow.dev>"
+```
+
+4. Visualize emails no painel do Mailtrap
+
+#### Opção 3: Gmail (Para Testes com Emails Reais)
+
+Para enviar emails reais durante testes:
+
+1. Ative a verificação em 2 etapas na sua conta Google
+2. Gere uma senha de app em https://myaccount.google.com/apppasswords
+3. Configure no `.env`:
+
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=<seu-email@gmail.com>
+SMTP_PASS=<sua-senha-de-app>
+SMTP_FROM="TaskFlow <seu-email@gmail.com>"
+```
+
+**⚠️ Atenção:** Gmail tem limite de 500 emails/dia para contas gratuitas. Use apenas para testes pontuais.
+
+---
+
+**Visualizar logs do worker em tempo real:**
+
+```bash
+# Se rodando via Docker
+docker compose logs -f worker
+
+# Se rodando localmente (cheque o terminal onde iniciou o worker)
 ```
 
 ---
@@ -274,7 +347,7 @@ Cobertura atual: **~85%** nos serviços críticos (auth, tasks, notifications).
 
 ### Frontend
 
-- **Next.js 15** (App Router) — SSR/CSR híbrido
+- **Next.js 16** (App Router) — SSR/CSR híbrido
 - **React 19** — Server + Client Components
 - **TypeScript** — Type safety em todo lugar
 - **TailwindCSS** — Estilização utility-first
@@ -293,6 +366,50 @@ Cobertura atual: **~85%** nos serviços críticos (auth, tasks, notifications).
 - **BullMQ + Redis** — Fila de jobs assíncrona
 - **Nodemailer** — Envio de emails
 - **class-validator** — Validação de DTOs
+
+---
+
+## Estratégia de Renderização do Frontend
+
+Este projeto usa uma **arquitetura híbrida SSR + CSR** para balancear performance inicial e interatividade.
+
+### Como Funciona
+
+Por padrão, todas as páginas são **Server Components** (renderizados no servidor). Componentes interativos marcados com `"use client"` são **Client Components** que hidratam no navegador.
+
+| Página / Recurso   | Estratégia              | Razão                                                                   |
+| ------------------ | ----------------------- | ----------------------------------------------------------------------- |
+| **Login/Registro** | SSR shell → CSR forms   | Páginas públicas simples com formulários interativos                    |
+| **Dashboard**      | SSR shell → CSR metrics | Shell renderizado no servidor, métricas/gráficos interativos no cliente |
+| **Quadro Kanban**  | SSR shell → CSR board   | Shell no servidor, drag-and-drop totalmente no cliente para UX fluida   |
+
+### Por que essa Abordagem?
+
+**Kanban (CSR-heavy):**
+
+- Drag-and-drop requer estado local complexo
+- Atualizações otimistas para UX instantânea
+- Interações são muito frequentes para SSR completo
+- SEO não é relevante para páginas autenticadas
+
+**Dashboard (SSR shell + CSR):**
+
+- Shell SSR garante fast first paint
+- Métricas hidratam rapidamente com TanStack Query
+- Gráficos e filtros são interativos após hidratação
+
+**Formulários de Auth (SSR + CSR):**
+
+- Estrutura renderizada no servidor
+- Validação e submit interativos no cliente
+- React Hook Form + Zod para validação type-safe
+
+Essa estratégia oferece:
+
+- Fast initial page load (SSR)
+- Interatividade instantânea após hidratação (CSR)
+- SEO quando necessário (páginas públicas)
+- Developer experience otimizado (separação clara)
 
 ---
 
@@ -316,11 +433,11 @@ Cobertura atual: **~85%** nos serviços críticos (auth, tasks, notifications).
 
 ### Monorepo?
 
-**Experiência do desenvolvedor.** Um `npm install`, um `npm run dev`, dependências compartilhadas. Tudo em um lugar.
+**Compartilhamento de código.** Frontend e backend compartilham tipos TypeScript + DX.
 
 ### Tarefas compartilhadas em vez de workspaces compartilhados?
 
-**Restrições de tempo.** Resolve 80% das necessidades de colaboração com 20% da complexidade. Pode evoluir depois se necessário.
+**Restrições de tempo.** Compartilhamento simples de tarefas.
 
 ---
 
@@ -336,3 +453,15 @@ Cobertura atual: **~85%** nos serviços críticos (auth, tasks, notifications).
 | Tarefas compartilhadas | Rápido de construir        | Sem permissões granulares              |
 
 ---
+
+## Próximos Passos
+
+Melhorias que poderiam ser implementadas:
+
+- Testes E2E com Playwright para fluxos críticos e regressão visual
+- Refresh tokens, 2FA e OAuth (Google/GitHub) para autenticação
+- Templates de email responsivos com MJML ou React Email
+- Workspaces compartilhados com roles (Owner/Admin/Member/Viewer)
+- Sistema de comentários com @mentions e Markdown
+- Observabilidade com Sentry/DataDog e métricas de performance
+- CI/CD com GitHub Actions, deploy preview e rollback automático
