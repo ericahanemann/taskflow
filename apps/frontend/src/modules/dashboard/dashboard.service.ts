@@ -1,6 +1,8 @@
 import { api } from "@/lib/api";
 import type { TaskStatus } from "@/modules/kanban/types";
 
+export type TaskPriority = "LOW" | "MEDIUM" | "HIGH";
+
 export interface DashboardMetricsParams {
   from?: string;
   to?: string;
@@ -8,6 +10,11 @@ export interface DashboardMetricsParams {
 
 export interface CardByStatus {
   status: TaskStatus;
+  count: number;
+}
+
+export interface CardByPriority {
+  priority: TaskPriority;
   count: number;
 }
 
@@ -25,7 +32,9 @@ export interface CompletionSeriesEntry {
 export interface DashboardMetrics {
   cardsByStatus: CardByStatus[];
   tasksByAssignee: TaskByAssignee[];
+  tasksByPriority: CardByPriority[];
   overdueCount: number;
+  totalActiveTasks: number;
   completionSeriesOverTime: CompletionSeriesEntry[];
 }
 

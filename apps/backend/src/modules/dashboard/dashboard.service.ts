@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { Prisma, Status } from '@prisma/client';
+import { Prisma, Status, Priority } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { DashboardMetricsQueryDto } from './dto/dashboard-metrics-query.dto';
 
@@ -21,35 +21,40 @@ export class DashboardService {
       },
     };
 
-    const [cardsByStatusRaw, tasksByAssigneeRaw, overdueCount, completionRows] =
-      await Promise.all([
-        this.prisma.task.groupBy({
-          by: ['status'],
-          where: baseWhere,
-          _count: {
-            _all: true,
+    const [
+      cardsByStatusRaw,
+      tasksByAssigneeRaw,
+      overdueCount,
+      completionRows,
+      tasksByPriorityRaw,
+      totalActiveTasks,
+    ] = await Promise.all([
+      this.prisma.task.groupBy({
+        by: ['status'],
+        where: baseWhere,
+        _count: {
+          _all: true,
+        },
+      }),
+      this.prisma.task.groupBy({
+        by: ['assigneeId'],
+        where: baseWhere,
+        _count: {
+          _all: true,
+        },
+      }),
+      this.prisma.task.count({
+        where: {
+          createdById: userId,
+          dueDate: {
+            lt: new Date(),
           },
-        }),
-        this.prisma.task.groupBy({
-          by: ['assigneeId'],
-          where: baseWhere,
-          _count: {
-            _all: true,
+          status: {
+            not: Status.DONE,
           },
-        }),
-        this.prisma.task.count({
-          where: {
-            createdById: userId,
-            dueDate: {
-              gte: from,
-              lte: new Date(Math.min(to.getTime(), Date.now())),
-            },
-            status: {
-              not: Status.DONE,
-            },
-          },
-        }),
-        this.prisma.$queryRaw<Array<{ date: Date; count: number }>>`
+        },
+      }),
+      this.prisma.$queryRaw<Array<{ date: Date; count: number }>>`
           SELECT DATE(th."createdAt") AS "date", COUNT(*)::int AS "count"
           FROM "TaskHistory" th
           INNER JOIN "Task" t ON t."id" = th."taskId"
@@ -60,10 +65,26 @@ export class DashboardService {
           GROUP BY DATE(th."createdAt")
           ORDER BY DATE(th."createdAt") ASC
         `,
-      ]);
+      this.prisma.task.groupBy({
+        by: ['priority'],
+        where: baseWhere,
+        _count: {
+          _all: true,
+        },
+      }),
+      this.prisma.task.count({
+        where: {
+          createdById: userId,
+          status: {
+            not: Status.DONE,
+          },
+        },
+      }),
+    ]);
 
     const cardsByStatus = this.buildCardsByStatus(cardsByStatusRaw);
     const tasksByAssignee = await this.buildTasksByAssignee(tasksByAssigneeRaw);
+    const tasksByPriority = this.buildCardsByPriority(tasksByPriorityRaw);
     const completionSeriesOverTime = this.buildCompletionSeries(
       completionRows,
       from,
@@ -77,7 +98,9 @@ export class DashboardService {
       },
       cardsByStatus,
       tasksByAssignee,
+      tasksByPriority,
       overdueCount,
+      totalActiveTasks,
       completionSeriesOverTime,
     };
   }
@@ -117,6 +140,19 @@ export class DashboardService {
         count: countByStatus.get(status) ?? 0,
       }),
     );
+  }
+
+  private buildCardsByPriority(
+    grouped: Array<{ priority: Priority; _count: { _all: number } }>,
+  ) {
+    const countByPriority = new Map(
+      grouped.map((item) => [item.priority, item._count._all]),
+    );
+
+    return [Priority.HIGH, Priority.MEDIUM, Priority.LOW].map((priority) => ({
+      priority,
+      count: countByPriority.get(priority) ?? 0,
+    }));
   }
 
   private async buildTasksByAssignee(

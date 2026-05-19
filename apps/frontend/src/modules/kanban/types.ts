@@ -62,8 +62,8 @@ export const STATUS_ORDER: TaskStatus[] = [
 export const STATUS_LABELS: Record<TaskStatus, string> = {
   TODO: "A Fazer",
   IN_PROGRESS: "Em Andamento",
-  IN_REVIEW: "Em Revisao",
-  DONE: "Concluido",
+  IN_REVIEW: "Em Revisão",
+  DONE: "Concluído",
 };
 
 export const PRIORITY_LABELS: Record<TaskPriority, string> = {
