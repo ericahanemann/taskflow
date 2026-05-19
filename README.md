@@ -239,6 +239,21 @@ Essa foi a melhor opção considerando o tempo disponível para construir o app.
 
 ## Testes
 
+### Rodar da Raiz (Todos os Workspaces)
+
+```bash
+# Testes unitários em todos os workspaces
+npm run test --workspaces --if-present
+
+# Testes E2E do backend
+npm run test:e2e --workspace=apps/backend
+
+# Testes com cobertura
+npm run test:cov --workspaces --if-present
+```
+
+### Rodar por Workspace
+
 ```bash
 # Backend (unit + e2e)
 cd apps/backend

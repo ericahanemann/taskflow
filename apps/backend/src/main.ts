@@ -34,13 +34,39 @@ async function bootstrap() {
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('TaskFlow API')
-    .setDescription('TaskFlow backend API documentation')
+    .setDescription(
+      'TaskFlow REST API for task management with kanban board, dashboard metrics, and team collaboration features. ' +
+        'Authentication via httpOnly JWT cookies. Hybrid board model shows tasks created by or assigned to user.',
+    )
     .setVersion('1.0')
-    .addCookieAuth('token')
+    .setContact(
+      'TaskFlow Team',
+      'https://github.com/taskflow',
+      'support@taskflow.dev',
+    )
+    .addCookieAuth(
+      'token',
+      {
+        type: 'apiKey',
+        in: 'cookie',
+        name: 'token',
+        description:
+          'JWT token stored in httpOnly cookie (automatically sent by browser)',
+      },
+      'token',
+    )
+    .addTag('Auth', 'User authentication and session management')
+    .addTag('Tasks', 'Task CRUD operations, status tracking, and attachments')
+    .addTag('Dashboard', 'Analytics and metrics aggregation')
+    .addTag('Users', 'User listing for assignee selection')
     .build();
 
   const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, swaggerDocument);
+  SwaggerModule.setup('api/docs', app, swaggerDocument, {
+    customSiteTitle: 'TaskFlow API Documentation',
+    customfavIcon: '/favicon.ico',
+    customCss: '.swagger-ui .topbar { display: none }',
+  });
 
   await app.listen(port);
 }
