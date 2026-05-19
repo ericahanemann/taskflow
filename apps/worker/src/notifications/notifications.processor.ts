@@ -12,12 +12,8 @@ import {
 } from "./notification.types";
 
 /**
- * Consumes all jobs from the `notifications` BullMQ queue.
- *
- * Each `process()` call is retried up to 3 times with exponential backoff
- * (configured at enqueue time by the backend's NotificationsService).
- * If all retries are exhausted, the job moves to the "failed" state and
- * can be inspected / re-queued via the BullMQ dashboard or CLI.
+ * @processor NotificationsProcessor
+ * @description BullMQ worker that processes task notification jobs (assigned, status-changed, due-soon) and sends emails via MailerService with retry strategy.
  */
 @Processor("notifications")
 export class NotificationsProcessor extends WorkerHost {

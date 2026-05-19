@@ -59,6 +59,10 @@ const TASK_SELECT = {
 
 type TaskPayload = Prisma.TaskGetPayload<{ select: typeof TASK_SELECT }>;
 
+/**
+ * @service TasksService
+ * @description Handles task CRUD operations with hybrid board filtering (createdBy OR assignee), file attachments management, status history tracking, and email notifications via BullMQ.
+ */
 @Injectable()
 export class TasksService {
   private readonly logger = new Logger(TasksService.name);

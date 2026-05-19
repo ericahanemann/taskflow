@@ -5,6 +5,10 @@ import { ConfigService } from '@nestjs/config';
 import { UsersService } from '../../users/users.service';
 import { Request } from 'express';
 
+/**
+ * @strategy JwtStrategy
+ * @description Extracts and validates JWT from httpOnly cookie, loads user from database, rejects if user not found.
+ */
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(

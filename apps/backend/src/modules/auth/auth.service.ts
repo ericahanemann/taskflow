@@ -7,6 +7,10 @@ import { Response } from 'express';
 
 const BCRYPT_ROUNDS = 12;
 
+/**
+ * @service AuthService
+ * @description Manages user authentication: validates credentials with bcrypt, generates JWT tokens, and sets httpOnly cookies.
+ */
 @Injectable()
 export class AuthService {
   constructor(

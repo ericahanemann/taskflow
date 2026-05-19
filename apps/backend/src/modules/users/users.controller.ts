@@ -10,6 +10,10 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UsersService } from './users.service';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
 
+/**
+ * @controller UsersController
+ * @description Provides user listing for assignee selection in task forms.
+ */
 @ApiTags('Users')
 @ApiCookieAuth('token')
 @UseGuards(JwtAuthGuard)

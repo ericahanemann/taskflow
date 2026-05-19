@@ -3,6 +3,10 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 
+/**
+ * @service PrismaService
+ * @description PrismaClient wrapper with PostgreSQL adapter, manages database connection lifecycle via NestJS hooks.
+ */
 @Injectable()
 export class PrismaService
   extends PrismaClient

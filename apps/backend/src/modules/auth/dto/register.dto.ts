@@ -2,6 +2,10 @@ import { IsEmail, IsString, MinLength, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 
+/**
+ * @dto RegisterDto
+ * @description Validates user registration: name (2-100 chars), email (normalized), password (8-72 chars for bcrypt compatibility).
+ */
 export class RegisterDto {
   @ApiProperty({ example: 'Ada Lovelace', minLength: 2, maxLength: 100 })
   @IsString()

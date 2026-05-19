@@ -13,6 +13,10 @@ import {
   MinLength,
 } from 'class-validator';
 
+/**
+ * @dto UpdateTaskDto
+ * @description Validates partial task update (all fields optional). Does not update status (use UpdateTaskStatusDto).
+ */
 export class UpdateTaskDto {
   @ApiPropertyOptional({
     example: 'Prepare sprint review',

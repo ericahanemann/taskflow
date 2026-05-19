@@ -14,6 +14,10 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { DashboardService } from './dashboard.service';
 import { DashboardMetricsQueryDto } from './dto/dashboard-metrics-query.dto';
 
+/**
+ * @controller DashboardController
+ * @description Provides dashboard metrics aggregated by task status, priority, and assignee distribution.
+ */
 @ApiTags('Dashboard')
 @ApiCookieAuth('token')
 @UseGuards(JwtAuthGuard)

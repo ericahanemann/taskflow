@@ -10,6 +10,10 @@ export interface MailOptions {
   html: string;
 }
 
+/**
+ * @service MailerService
+ * @description Configures Nodemailer transporter with SMTP settings and sends emails, logs Ethereal preview URLs for testing.
+ */
 @Injectable()
 export class MailerService implements OnModuleInit {
   private readonly logger = new Logger(MailerService.name);

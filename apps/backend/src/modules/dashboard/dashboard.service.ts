@@ -6,6 +6,10 @@ import { DashboardMetricsQueryDto } from './dto/dashboard-metrics-query.dto';
 const DEFAULT_WINDOW_DAYS = 30;
 const MAX_WINDOW_DAYS = 366;
 
+/**
+ * @service DashboardService
+ * @description Aggregates task metrics for hybrid board view (createdBy OR assignee), including status counts, priority distribution, completion timeline, and assignee distribution.
+ */
 @Injectable()
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}

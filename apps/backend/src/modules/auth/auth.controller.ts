@@ -29,6 +29,10 @@ import { LocalAuthGuard } from './guards/local-auth.guard';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
+/**
+ * @controller AuthController
+ * @description Handles user registration, login, logout, and session validation with JWT cookies.
+ */
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {

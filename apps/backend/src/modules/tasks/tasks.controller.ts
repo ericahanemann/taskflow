@@ -36,6 +36,10 @@ import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
 import { ListTasksQueryDto } from './dto/list-tasks-query.dto';
 import { ListTaskHistoryQueryDto } from './dto/list-task-history-query.dto';
 
+/**
+ * @controller TasksController
+ * @description REST API for task CRUD, status updates with history tracking, and file attachments management.
+ */
 @ApiTags('Tasks')
 @ApiCookieAuth('token')
 @UseGuards(JwtAuthGuard)
