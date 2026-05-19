@@ -74,8 +74,9 @@ export class TasksService {
     const limit = query.limit;
     const skip = (page - 1) * limit;
 
+    // Hybrid view: show tasks created by user OR assigned to user
     const where: Prisma.TaskWhereInput = {
-      createdById: userId,
+      OR: [{ createdById: userId }, { assigneeId: userId }],
     };
 
     if (query.status) {
@@ -177,7 +178,7 @@ export class TasksService {
       await this.syncTaskTags(tx, created.id, userId, tags);
 
       const result = await tx.task.findFirst({
-        where: { id: created.id, createdById: userId },
+        where: { id: created.id },
         select: TASK_SELECT,
       });
 
@@ -222,7 +223,7 @@ export class TasksService {
   }
 
   async updateTask(taskId: string, userId: string, dto: UpdateTaskDto) {
-    const existingTask = await this.getOwnedTaskOrThrow(taskId, userId);
+    const existingTask = await this.getAccessibleTaskOrThrow(taskId, userId);
 
     if (dto.assigneeId) {
       await this.assertAssigneeExists(dto.assigneeId);
@@ -272,7 +273,7 @@ export class TasksService {
       }
 
       const result = await tx.task.findFirst({
-        where: { id: taskId, createdById: userId },
+        where: { id: taskId },
         select: TASK_SELECT,
       });
 
@@ -327,7 +328,7 @@ export class TasksService {
     userId: string,
     dto: UpdateTaskStatusDto,
   ) {
-    const existingTask = await this.getOwnedTaskOrThrow(taskId, userId);
+    const existingTask = await this.getAccessibleTaskOrThrow(taskId, userId);
 
     if (existingTask.status === dto.status) {
       return this.toTaskResponse(existingTask);
@@ -350,7 +351,7 @@ export class TasksService {
       });
 
       const result = await tx.task.findFirst({
-        where: { id: taskId, createdById: userId },
+        where: { id: taskId },
         select: TASK_SELECT,
       });
 
@@ -396,7 +397,17 @@ export class TasksService {
   }
 
   async deleteTask(taskId: string, userId: string) {
-    await this.getOwnedTaskOrThrow(taskId, userId);
+    // Only the creator can delete tasks
+    const task = await this.prisma.task.findFirst({
+      where: { id: taskId, createdById: userId },
+      select: { id: true },
+    });
+
+    if (!task) {
+      throw new NotFoundException(
+        'Task not found or you do not have permission to delete it',
+      );
+    }
 
     const attachments = await this.prisma.taskAttachment.findMany({
       where: { taskId },
@@ -424,7 +435,7 @@ export class TasksService {
     userId: string,
     query: ListTaskHistoryQueryDto,
   ) {
-    await this.getOwnedTaskOrThrow(taskId, userId);
+    await this.getAccessibleTaskOrThrow(taskId, userId);
 
     const page = query.page;
     const limit = query.limit;
@@ -482,7 +493,7 @@ export class TasksService {
       buffer: Buffer;
     },
   ) {
-    await this.getOwnedTaskOrThrow(taskId, userId);
+    await this.getAccessibleTaskOrThrow(taskId, userId);
 
     if (!file) {
       throw new BadRequestException('Attachment file is required');
@@ -526,7 +537,7 @@ export class TasksService {
   }
 
   async listAttachments(taskId: string, userId: string) {
-    await this.getOwnedTaskOrThrow(taskId, userId);
+    await this.getAccessibleTaskOrThrow(taskId, userId);
 
     return this.prisma.taskAttachment.findMany({
       where: { taskId },
@@ -551,7 +562,7 @@ export class TasksService {
     mimeType: string;
     buffer: Buffer;
   }> {
-    await this.getOwnedTaskOrThrow(taskId, userId);
+    await this.getAccessibleTaskOrThrow(taskId, userId);
 
     const attachment = await this.prisma.taskAttachment.findFirst({
       where: {
@@ -591,7 +602,7 @@ export class TasksService {
   }
 
   async deleteAttachment(taskId: string, attachmentId: string, userId: string) {
-    await this.getOwnedTaskOrThrow(taskId, userId);
+    await this.getAccessibleTaskOrThrow(taskId, userId);
 
     const attachment = await this.prisma.taskAttachment.findFirst({
       where: {
@@ -625,11 +636,14 @@ export class TasksService {
     }
   }
 
-  private async getOwnedTaskOrThrow(taskId: string, userId: string) {
+  /**
+   * Get a task that the user has access to (created by them OR assigned to them)
+   */
+  private async getAccessibleTaskOrThrow(taskId: string, userId: string) {
     const task = await this.prisma.task.findFirst({
       where: {
         id: taskId,
-        createdById: userId,
+        OR: [{ createdById: userId }, { assigneeId: userId }],
       },
       select: TASK_SELECT,
     });

@@ -13,8 +13,9 @@ export class DashboardService {
   async getMetrics(userId: string, query: DashboardMetricsQueryDto) {
     const { from, to } = this.resolveRange(query);
 
+    // Hybrid view: show metrics for tasks created by user OR assigned to user
     const baseWhere: Prisma.TaskWhereInput = {
-      createdById: userId,
+      OR: [{ createdById: userId }, { assigneeId: userId }],
       createdAt: {
         gte: from,
         lte: to,
@@ -45,7 +46,7 @@ export class DashboardService {
       }),
       this.prisma.task.count({
         where: {
-          createdById: userId,
+          OR: [{ createdById: userId }, { assigneeId: userId }],
           dueDate: {
             lt: new Date(),
           },
@@ -58,7 +59,7 @@ export class DashboardService {
           SELECT DATE(th."createdAt") AS "date", COUNT(*)::int AS "count"
           FROM "TaskHistory" th
           INNER JOIN "Task" t ON t."id" = th."taskId"
-          WHERE t."createdById" = ${userId}
+          WHERE (t."createdById" = ${userId} OR t."assigneeId" = ${userId})
             AND th."toStatus" = 'DONE'::"Status"
             AND th."createdAt" >= ${from}
             AND th."createdAt" <= ${to}
@@ -74,7 +75,7 @@ export class DashboardService {
       }),
       this.prisma.task.count({
         where: {
-          createdById: userId,
+          OR: [{ createdById: userId }, { assigneeId: userId }],
           status: {
             not: Status.DONE,
           },
